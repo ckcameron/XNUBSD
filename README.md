@@ -2,6 +2,9 @@
 
 **An ARM64-only hosted-XNU research project for native FreeBSD/arm64.**
 
+XNUBSD now includes a host-neutral physical-memory arena interface design;
+its FreeBSD allocator provider is not yet implemented.
+
 XNUBSD investigates hosting an ARM64 XNU kernel inside native FreeBSD without
 a hypervisor or Linuxulator. The repository now contains an initial KLD source
 prototype; it does not yet execute XNU.
@@ -24,7 +27,7 @@ prototype; it does not yet execute XNU.
 - `kmod/xnubsd_fki` — initial host-service subset.
 - `kmod/xnubsd_pauth` — conservative PAC status placeholder.
 - `kmod/xnubsd_pauth_domain` — inert five-key PAC domain storage.
-- `include` — host-neutral FKI ABI and kernel-private interfaces.
+- `include` — host-neutral FKI and memory ABIs plus kernel-private interfaces.
 - `tests/check-source.sh` — portable source-contract checks.
 - `docs` — architecture, validation, and implementation notes.
 
@@ -40,7 +43,7 @@ assume that reading privileged feature registers is safe or that hardware
 feature presence means FreeBSD has enabled the feature. PAC key storage does
 not install keys into registers and does not isolate XNU's key domain.
 
-Not implemented: reserved physical-memory management, independent XNU
+Not implemented: physical-memory reservation, independent XNU
 pmap/TLB ownership, CPU entry/exit assembly, PAC key save/install/restore,
 exception and interrupt forwarding, IPI routing, XNU kernel collection
 loading, or device bridges. No XNU code is entered.
@@ -61,7 +64,7 @@ sh tests/check-source.sh
 ```
 
 The source checks do not establish C correctness, FreeBSD API compatibility,
-linkage, ABI compatibility, or runtime safety. This initial import has **not**
+linkage, ABI compatibility, or runtime safety. The KLD source has **not**
 been compiled or loaded on FreeBSD/arm64.
 
 ## Safety
