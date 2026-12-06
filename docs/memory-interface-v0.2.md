@@ -156,6 +156,14 @@ are committed in this milestone.
 
 ## Current status
 
-ABI and design specification only. A pinned FreeBSD source audit now narrows
-the candidate allocation/release pair; the provider remains unimplemented. No physical pages are allocated, reserved,
-wired, mapped, or transferred by this change.
+The provider source is now implemented in `kmod/xnubsd_fki/xnubsd_memory.c`
+and linked into the existing FKI KLD. It uses bounded no-object contiguous
+allocations, generation-tagged opaque handles, reference accounting, and
+all-or-nothing publication with rollback. The allocator uses
+`VM_ALLOC_NOWAIT`; it does not sleep on memory pressure. Release is restricted
+to RESERVED arenas and zeroes each page before unwiring it.
+
+This remains an unbuilt implementation. Exported-symbol availability,
+external-KLD linkability, concurrency under a real kernel, memory pressure,
+and both host-page configurations are unverified. No XNU pmap or foreign
+extent transport exists yet.
