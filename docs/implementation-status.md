@@ -69,8 +69,8 @@ FreeBSD commit `7d5c3cf5c4aada6bf80b8f9c1416bb7036f2212f` now identifies
 the leading candidate for wired, zeroed physical extents. See
 [freebsd-16-current-vm-allocation-audit.md](freebsd-16-current-vm-allocation-audit.md).
 This is not yet a compile/link/runtime validation; exported-symbol availability,
-module compatibility, descriptor iteration, rollback, and hardware testing
-remain open.
+external-KLD module compatibility, runtime rollback under memory pressure,
+concurrency, and hardware testing remain open.
 
 No XNU code is included in this prototype. The XNU machine layer, loader,
 world switch, device bridges, tooling, and integration tests remain to be
