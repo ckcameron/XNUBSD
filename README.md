@@ -71,6 +71,18 @@ memory. Test only on disposable or recoverable hardware with console access
 and backups. See [SECURITY.md](SECURITY.md) and
 [docs/validation-matrix.md](docs/validation-matrix.md).
 
+## Acknowledgements
+
+XNUBSD acknowledges and thanks the developers and contributors to
+[AFK-surf/xnulinux](https://github.com/AFK-surf/xnulinux). That project is
+the principal architectural reference for this effort, particularly its
+ARM64 hosted-XNU approach and the separation of XNU-facing functionality
+from host-kernel services through the Foreign Kernel Interface (FKI).
+XNUBSD adapts those architectural ideas to the FreeBSD kernel environment;
+it is an independent implementation, not a port of the Linux host-kernel
+code. This acknowledgement recognizes the project's technical influence
+and does not imply endorsement by its maintainers.
+
 ## XNU provenance and attribution
 
 XNUBSD is an independent research and porting effort. It builds on the
