@@ -45,7 +45,11 @@ independent. It specifies a logical arena made of bounded physical extents,
 initially targeting a configurable reservation of at least 8 GiB.
 
 The host-neutral allocator ABI and private FreeBSD provider have a
-preliminary source implementation inside `xnubsd_fki.ko`. It allocates a
+preliminary source implementation inside `xnubsd_fki.ko`. A trusted
+kernel-internal dispatch table now connects geometry, fragmented-region
+allocation, metadata query, bootstrap-only extent enumeration, and release
+to that provider. Consumers must hold an FKI provider reference across the
+table and all arena lifetimes. This is not a guest-callable FKI gate. It allocates a
 logical arena as bounded physically contiguous runs using the pinned
 no-object allocator, publishes generation-tagged opaque handles only after
 all runs succeed, tracks references, and rolls back partial reservations.
@@ -70,9 +74,13 @@ metadata are never reused or modified. The design also records the
 translation-register, ASID, shootdown, cache-maintenance, instruction-cache,
 and quiescence requirements.
 
-These declarations are a design boundary only. No memory FKI dispatch,
-XNU pmap, map/unmap implementation, TLB shootdown, high-window transaction,
-or active-arena release protocol exists. No memory-mapping capability is
+The memory dispatch table is now implemented for the supported fragmented
+region path. It is a trusted in-kernel API only. It requires the current
+provider's 8 GiB minimum reservation and rejects contiguous allocations
+with `EOPNOTSUPP`; the backend's bounded extents cannot satisfy the distinct
+contiguous-allocation contract. No foreign-call gate, XNU pmap, map/unmap
+implementation, TLB shootdown, high-window transaction, or active-arena
+release protocol exists. No memory-mapping capability is
 advertised.
 
 ## Validation status and open gates
