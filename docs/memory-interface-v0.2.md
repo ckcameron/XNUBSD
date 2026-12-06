@@ -160,9 +160,10 @@ and 4 KiB/16 KiB boot behavior remain open gates.
 The provider source is now implemented in `kmod/xnubsd_fki/xnubsd_memory.c`
 and linked into the existing FKI KLD. It uses bounded no-object contiguous
 allocations, generation-tagged opaque handles, reference accounting, and
-all-or-nothing publication with rollback. The allocator uses
-`VM_ALLOC_WAITOK` without `VM_ALLOC_NORECLAIM`; reservation is a sleepable
-thread-context operation and may wait under memory pressure. Release is restricted
+all-or-nothing publication with rollback. The physical extent allocator uses `VM_ALLOC_NOWAIT` even though the pinned
+API also supports `VM_ALLOC_WAITOK`. This avoids unbounded sleep/retry on
+fragmented physical memory. Metadata allocation and mutex use still require
+sleepable thread context. Release is restricted
 to RESERVED arenas and zeroes each page before unwiring it.
 
 This remains an unbuilt implementation. Exported-symbol availability,
