@@ -185,10 +185,12 @@ never optimistically return it to FreeBSD.
 2. Add a trusted in-kernel FKI dispatch path for geometry, allocation,
    metadata, and extent enumeration. Do not expose it to arbitrary callers.
    **Implemented as a kernel-private ops table:** consumers first acquire
-   the provider reference, then obtain the static dispatch table. The current
-   adapter supports fragmented region allocation only, subject to the
-   provider's 8 GiB minimum; contiguous allocation returns `EOPNOTSUPP`.
-   Extent enumeration is restricted by contract to trusted bootstrap code.
+   the provider reference, then obtain the static dispatch table. The table
+   exposes arena acquire/drop separately from the provider reference so a
+   caller can pin an arena while querying and enumerating its extents. The
+   current adapter supports fragmented region allocation only, subject to
+   the provider's 8 GiB minimum; contiguous allocation returns
+   `EOPNOTSUPP`. Extent enumeration is restricted to trusted bootstrap code.
 3. Implement XNU physical-range bookkeeping for the reserved arena.
 4. Implement a standalone ARM64 XNU pmap root and page-table allocator.
 5. Add map/unmap and TLB shootdown with a single bootstrap address space.
