@@ -53,8 +53,14 @@ unimplemented.
 The KLD code has not been compiled against the FreeBSD 16-CURRENT source tree.
 API names, include paths, module dependencies, sysctl registration, VM
 allocator semantics, 4 KiB/16 KiB page configurations, and loader behavior
-must be checked against the exact pinned target revision. VM allocator and
-release semantics must be verified before implementation.
+must be checked against the exact pinned target revision. A source audit of
+FreeBSD commit `7d5c3cf5c4aada6bf80b8f9c1416bb7036f2212f` now identifies
+`vm_page_alloc_noobj_contig()` plus the unmanaged `vm_page_unwire()` path as
+the leading candidate for wired, zeroed physical extents. See
+[freebsd-16-current-vm-allocation-audit.md](freebsd-16-current-vm-allocation-audit.md).
+This is not yet a compile/link/runtime validation; exported-symbol availability,
+module compatibility, descriptor iteration, rollback, and hardware testing
+remain open.
 
 No XNU code is included in this prototype. The XNU machine layer, loader,
 world switch, device bridges, tooling, and integration tests remain to be
