@@ -84,8 +84,9 @@ allocation is attempted.
 
 ## Page-table backing allocator
 
-The inventory now builds a per-extent allocation bitmap at host-page
-granularity. `xnubsd_physmem_pt_page_alloc()` and
+The inventory now builds per-host-page allocation tags in each imported extent. Each tag
+records the translation granule of the outstanding allocation, so a page
+cannot accidentally be freed using a different granule size. `xnubsd_physmem_pt_page_alloc()` and
 `xnubsd_physmem_pt_page_free()` reserve and release translation-granule-sized
 page-table backing from the imported arena.
 
