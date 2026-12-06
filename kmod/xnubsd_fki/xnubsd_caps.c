@@ -19,6 +19,7 @@
 static u_long xnubsd_page_size = PAGE_SIZE;
 static u_int xnubsd_cpu_count;
 static uint64_t xnubsd_physmem_mib;
+static uint64_t xnubsd_physmem_bytes;
 static int xnubsd_page_size_supported;
 
 SYSCTL_NODE(_kern, OID_AUTO, xnubsd, CTLFLAG_RW | CTLFLAG_MPSAFE, 0,
@@ -38,7 +39,8 @@ xnubsd_caps_component_init(void)
 {
 	xnubsd_page_size = PAGE_SIZE;
 	xnubsd_cpu_count = mp_ncpus;
-	xnubsd_physmem_mib = ((uint64_t)physmem * PAGE_SIZE) / (1024 * 1024);
+	xnubsd_physmem_bytes = (uint64_t)physmem * PAGE_SIZE;
+	xnubsd_physmem_mib = xnubsd_physmem_bytes / (1024 * 1024);
 	xnubsd_page_size_supported =
 	    (PAGE_SIZE == 4096 || PAGE_SIZE == 16384);
 
@@ -56,7 +58,7 @@ xnubsd_caps_component_fini(void)
 void
 xnubsd_caps_fill_host_caps(struct xnubsd_fki_host_caps *caps)
 {
-	caps->host_page_size = PAGE_SIZE;
-	caps->cpu_count = mp_ncpus;
-	caps->physical_memory_bytes = (uint64_t)physmem * PAGE_SIZE;
+	caps->host_page_size = xnubsd_page_size;
+	caps->cpu_count = xnubsd_cpu_count;
+	caps->physical_memory_bytes = xnubsd_physmem_bytes;
 }
