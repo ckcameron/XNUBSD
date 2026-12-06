@@ -37,7 +37,7 @@ The implementation in `sys/vm/vm_page.c` establishes these relevant properties:
 - `VM_ALLOC_NODUMP` marks the pages so they are excluded from kernel dumps.
 - The function returns the first `vm_page_t` in the contiguous run or `NULL`.
 
-The accepted flag mask is defined by the allocator implementation's `VPANC_FLAGS` and its common-flag definitions. The implementation must use only flags accepted by this exact target revision. In particular, the object-backed and no-object allocators do not have identical contracts.
+The accepted flag mask is `VPANC_FLAGS` in the no-object contiguous allocator: `VM_ALLOC_COMMON | VM_ALLOC_COUNT_MASK | VM_ALLOC_NORECLAIM | VM_ALLOC_WAITOK`. `VM_ALLOC_COMMON` includes class, `VM_ALLOC_NODUMP`, `VM_ALLOC_NOWAIT`, `VM_ALLOC_WAITFAIL`, `VM_ALLOC_WIRED`, and `VM_ALLOC_ZERO`. The implementation explicitly rejects the simultaneous `VM_ALLOC_WAITOK | VM_ALLOC_NORECLAIM` combination. Do not infer accepted flags from the object-backed allocator; the no-object contiguous path has its own contract.
 
 ## Matching release path
 
@@ -52,7 +52,7 @@ The provider must retain enough metadata to enumerate every page in every run an
 For each bounded arena extent:
 
 1. Convert the requested byte count to host pages using checked arithmetic and the runtime host `PAGE_SIZE`.
-2. Call `vm_page_alloc_noobj_contig()` for one physically contiguous extent, using a normal allocation class, `VM_ALLOC_WAITOK`, `VM_ALLOC_WIRED`, and `VM_ALLOC_ZERO`. Add `VM_ALLOC_NODUMP` only when the provider policy requires it and the target header confirms it is supported.
+2. Call `vm_page_alloc_noobj_contig()` for one physically contiguous extent, using `VM_ALLOC_NORMAL`, `VM_ALLOC_NOWAIT`, `VM_ALLOC_WIRED`, and `VM_ALLOC_ZERO` (plus `VM_ALLOC_NODUMP` when requested). The pinned implementation's `VPANC_FLAGS` accepts `VM_ALLOC_NOWAIT` but not `VM_ALLOC_WAITOK`; it also asserts that `VM_ALLOC_WAITOK` and `VM_ALLOC_NORECLAIM` are not combined. The allocator is therefore nonblocking in this design, and memory pressure is reported as an allocation failure rather than slept through. Add `VM_ALLOC_NODUMP` only when the provider policy requires it and the target header confirms it is supported.
 3. Use the host base-page size as the minimum alignment and ensure all physical-address constraints are powers of two as required by the allocator.
 4. Record the returned page run and exact page count before publishing the reservation handle.
 5. If any later extent allocation fails, unwind every prior run by dropping exactly the references established by the allocator. Do not publish a partial reservation.
