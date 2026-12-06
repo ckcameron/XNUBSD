@@ -2,59 +2,36 @@
 
 **An ARM64-only hosted-XNU research project for native FreeBSD/arm64.**
 
-XNUBSD is a research prototype intended to host an ARM64 XNU kernel inside
-FreeBSD without a hypervisor or Linuxulator. The repository currently contains
-a KLD bootstrap and experimental host-service, capability-inventory, and
-pointer-authentication components. It does **not** execute XNU.
+XNUBSD is intended to host an ARM64 XNU kernel inside native FreeBSD without
+a hypervisor or Linuxulator. This repository is in its initial documentation
+and source-import stage.
 
-## Current implementation snapshot
-
-- `xnubsd.ko`: ARM64-only load/unload bootstrap.
-- `xnubsd_caps.ko`: load-time snapshot of page size, online CPU count, and
-  installed physical memory.
-- `xnubsd_fki.ko`: limited FKI v0.2 services: capability query, monotonic
-  time, kernel CSPRNG, bounded diagnostic logging, and consumer references.
-- `xnubsd_pauth.ko`: experimental PAC feature/status probe and helpers that
-  use the current FreeBSD PAC context.
-- `xnubsd_pauth_domain.ko`: opaque storage for independently generated APIA,
-  APIB, APDA, APDB, and APGA keys. It does not install keys in hardware.
-
-## Hard limitations
-
-No XNU code is executed. There is no XNU-owned pmap/TLB domain, boot-time
-physical-memory reservation, exception or interrupt forwarding, CPU entry/exit
-assembly, PAC key switching, CPU-hotplug admission, or device bridge.
-
-PAC storage is not PAC isolation. The PAC probe is a load-time snapshot, not a
-complete platform qualification mechanism. The source has not been compiled
-or runtime-tested on FreeBSD/arm64.
-
-## Platform boundary
+## Scope
 
 - FreeBSD/arm64 only; no amd64 target.
-- Initial memory/page design assumes 4 KiB host pages.
-- PAC must be architecturally available and enabled on every CPU admitted to
-  the eventual XNU execution set.
+- Initial platform design assumes 4 KiB host pages.
+- PAC must be available and enabled on every CPU eventually admitted to XNU.
 - Apple Silicon and NVIDIA DGX Spark/GB10 are reference hardware classes from
-  xnulinux; this does not establish FreeBSD support on every such machine.
+  xnulinux, not proof of FreeBSD support on every such configuration.
+- Do not copy GPL-licensed Linux host implementation code into this project.
+  Port the FKI contract and semantics, not Linux kernel implementation.
 
-## Build and source checks
+## Implementation status
 
-Build the KLDs against the exact FreeBSD source/build tree for the target:
+The current prototype snapshot has been assembled separately as
+[XNUBSD Bootstrap v6](sandbox:/mnt/data/xnubsd-bootstrap-v6.zip). It contains
+five experimental KLD components: bootstrap, capability inventory, FKI
+host-service subset, PAC probe/helpers, and PAC key-domain storage.
 
-```sh
-cd kmod
-make
-```
+**The KLD source tree has not yet been imported into this GitHub repository.**
+The current repository commits contain the project README and documentation
+scaffold only. No XNU instruction has been executed. The prototype has not
+been compiled or runtime-tested on FreeBSD/arm64.
 
-Run the portable source-contract checks:
-
-```sh
-./tests/check-source.sh
-```
-
-Static source checks do not validate FreeBSD API compatibility, C compilation,
-linking, module dependency behavior, or runtime safety.
+PAC key storage is not hardware key isolation. The PAC probe is a load-time
+snapshot, not a CPU-hotplug admission mechanism. There is no independent XNU
+pmap/TLB domain, boot-time physical-memory reservation, exception or interrupt
+forwarding, CPU entry/exit assembly, PAC key switching, or device bridge.
 
 ## Documentation
 
@@ -69,9 +46,9 @@ linking, module dependency behavior, or runtime safety.
 
 ## Licensing
 
-The FreeBSD host-side prototype is BSD-2-Clause. XNU-derived code and patches
-must retain applicable Apple Public Source License terms. Do not copy GPL
-Linux host implementation code into this repository.
+The existing repository license is retained. FreeBSD host-side implementation
+code is intended to use BSD-2-Clause licensing. XNU-derived code and patches
+must retain applicable Apple Public Source License terms.
 
 ## Disclaimer
 
