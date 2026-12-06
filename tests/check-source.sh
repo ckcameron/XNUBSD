@@ -6,6 +6,10 @@ fail() { echo "FAIL: $*" >&2; exit 1; }
 need() { grep -Fq -- "$2" "$root/$1" || fail "$1 lacks: $2"; }
 
 need kmod/xnubsd/xnubsd.c '#ifndef __aarch64__'
+need kmod/xnubsd/xnubsd.c 'xnubsd_fki_acquire'
+need kmod/xnubsd/xnubsd.c 'xnubsd_fki_memory_ops'
+need kmod/xnubsd/xnubsd.c 'get_geometry'
+need kmod/xnubsd/xnubsd.c 'MODULE_DEPEND(xnubsd, xnubsd_fki'
 need kmod/xnubsd_fki/xnubsd_fki.c 'xnubsd_fki_acquire'
 need kmod/xnubsd_fki/xnubsd_fki.c 'arc4random_buf'
 need kmod/xnubsd_fki/xnubsd_fki.c 'xnubsd_pauth_domain_component_init'
