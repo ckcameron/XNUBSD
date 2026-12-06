@@ -26,7 +26,7 @@ struct xnubsd_fki_version {
 
 struct xnubsd_fki_host_caps {
 	struct xnubsd_fki_version version;
-	uint32_t page_size;
+	uint32_t host_page_size;
 	uint32_t cpu_count;
 	uint64_t physical_memory_bytes;
 	uint64_t feature_flags;
