@@ -16,7 +16,8 @@
  * Trusted in-kernel memory dispatch. A consumer MUST successfully call
  * xnubsd_fki_acquire() before obtaining or invoking this table, and must
  * retain that reference until all arena handles have been released and all
- * table calls have completed. The table is static for the provider lifetime.
+ * table calls have completed. Separately acquire an arena reference before
+ * retaining a handle across calls; drop it before region_free. The table is static for the provider lifetime.
  *
  * Physical extent enumeration is bootstrap-only. Never expose it through
  * userspace, sysctl, or an untrusted FKI call path.
@@ -28,6 +29,8 @@ struct xnubsd_fki_memory_ops {
 	int (*query)(xnubsd_memory_handle_t, struct xnubsd_memory_info *);
 	int (*get_extent)(xnubsd_memory_handle_t, uint64_t,
 	    struct xnubsd_memory_extent *);
+	int (*acquire)(xnubsd_memory_handle_t);
+	void (*drop)(xnubsd_memory_handle_t);
 	int (*region_free)(xnubsd_memory_handle_t);
 };
 
