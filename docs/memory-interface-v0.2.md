@@ -161,7 +161,8 @@ The provider source is now implemented in `kmod/xnubsd_fki/xnubsd_memory.c`
 and linked into the existing FKI KLD. It uses bounded no-object contiguous
 allocations, generation-tagged opaque handles, reference accounting, and
 all-or-nothing publication with rollback. The allocator uses
-`VM_ALLOC_NOWAIT`; it does not sleep on memory pressure. Release is restricted
+`VM_ALLOC_WAITOK` without `VM_ALLOC_NORECLAIM`; reservation is a sleepable
+thread-context operation and may wait under memory pressure. Release is restricted
 to RESERVED arenas and zeroes each page before unwiring it.
 
 This remains an unbuilt implementation. Exported-symbol availability,
