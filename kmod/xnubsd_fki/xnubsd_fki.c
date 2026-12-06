@@ -2,7 +2,7 @@
  * Minimal FreeBSD-side FKI service provider.
  *
  * These routines are kernel-internal services for future in-kernel
- * consumers.  They are not yet exposed through a foreign-kernel call gate.
+ * consumers. They are not yet exposed through a foreign-kernel call gate.
  */
 #include <sys/param.h>
 #include <sys/kernel.h>
@@ -13,6 +13,8 @@
 #include <sys/malloc.h>
 #include <sys/mutex.h>
 #include <sys/sysctl.h>
+#include <vm/vm.h>
+#include <vm/vm_page.h>
 
 #include <xnubsd_fki_kern.h>
 
@@ -26,20 +28,6 @@
 static struct mtx fki_lock;
 static u_int fki_consumers;
 static bool fki_loaded;
-
-static int
-fki_busy(SYSCTL_HANDLER_ARGS)
-{
-	u_int consumers;
-
-	mtx_lock(&fki_lock);
-	consumers = fki_consumers;
-	mtx_unlock(&fki_lock);
-	return (SYSCTL_OUT(req, &consumers, sizeof(consumers)));
-}
-SYSCTL_PROC(_kern_xnubsd, OID_AUTO, fki_consumers,
-    CTLTYPE_UINT | CTLFLAG_RD | CTLFLAG_MPSAFE, 0, 0, fki_busy, "IU",
-    "Number of active FKI provider references");
 
 int
 xnubsd_fki_acquire(void)
@@ -78,7 +66,7 @@ xnubsd_fki_query(struct xnubsd_fki_host_caps *caps)
 	local.version.struct_size = sizeof(local);
 	local.page_size = PAGE_SIZE;
 	local.cpu_count = mp_ncpus;
-	local.physical_memory_bytes = (uint64_t)vm_phys_pages * PAGE_SIZE;
+	local.physical_memory_bytes = (uint64_t)physmem * PAGE_SIZE;
 	local.feature_flags = XNUBSD_FKI_CAP_LOG | XNUBSD_FKI_CAP_TIME |
 	    XNUBSD_FKI_CAP_RANDOM;
 	if (PAGE_SIZE == XNUBSD_FKI_PAGE_SIZE)
