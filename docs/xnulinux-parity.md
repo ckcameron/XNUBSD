@@ -53,7 +53,7 @@ subsystem in its own KLD. Optional device functionality should normally live
 in XNU kexts or userland services, following the reference architecture,
 rather than creating more FreeBSD kernel modules without a demonstrated need.
 
-The prototype's capability, PAC-status, and PAC-domain code has been moved
+The prototype now includes an inactive XNU-owned ARM64 table hierarchy with page and L1/L2 block mappings, transactional split, strict coalescing, and range unmap/protection. It remains inactive and unvalidated. The prototype's capability, PAC-status, and PAC-domain code has been moved
 into internal source components of `xnubsd_fki.ko`. Only `xnubsd.ko` and
 `xnubsd_fki.ko` are listed in the KLD build. The source split remains visible
 for testing and review without creating separate module lifecycles.
@@ -69,8 +69,8 @@ Status values: **Not started**, **Design**, **Prototype**, **Implemented**,
 | Runtime image loading | `xnu-ko/macho.c`, `adt.c`, `xnu_main.c` | Validate Mach-O segments, relocations, slide, entry points, boot arguments, ADT/device tree, and kernel collection inputs; reject malformed or unsupported images | Not started |
 | Execution world | `xnu-ko/world.S`, `world.h` | Audited ARM64 assembly transition with complete host/XNU register, translation, exception-mask, TLS, vector, and stack-state handling | Not started |
 | Foreign Kernel Interface | `fki-ko/fki.h`, `fki-ko/fki_*.c` | Versioned, narrow host-call ABI; stable error semantics; capability negotiation; no direct FreeBSD-private calls from XNU code | Prototype |
-| Physical memory | FKI memory region and XNU-owned pmap | Reserve and pin host pages; describe extents; map an independent XNU physical/virtual memory arena; enforce cacheability and lifetime rules | Prototype (provider source only; unbuilt) |
-| Page geometry | Reference host's 4 KiB pages and XNU page-size adaptations | Support 4 KiB and 16 KiB FreeBSD host base-page builds without conflating host and XNU page sizes; validate all alignment and mapping combinations | Design |
+| Physical memory | FKI memory region and XNU-owned pmap | Reserve and pin host pages; describe extents; map an independent XNU physical/virtual memory arena; enforce cacheability and lifetime rules | Prototype (arena provider plus inactive pmap source; unbuilt, no active mappings) |
+| Page geometry | Reference host's 4 KiB pages and XNU page-size adaptations | Support 4 KiB and 16 KiB FreeBSD host base-page builds without conflating host and XNU page sizes; validate all alignment and mapping combinations | Prototype (4 KiB/16 KiB granule planner and inactive table builder; unvalidated) |
 | CPU topology and SMP | Per-CPU XNU worlds, CPU start, CPU slots and topology | Discover and cap supported CPUs; create per-CPU execution contexts; start/stop secondary XNU CPUs; maintain CPU identity across migration | Not started |
 | Scheduling and preemption | Bound host tasks, yield/preemption calls, stop protocol | Safe host scheduling integration, explicit non-sleeping upcall rules, preemption accounting, quiescence and unload protocol | Not started |
 | Interrupts and exceptions | Host fault forwarding, XNU exception delivery, pending events | FreeBSD-safe exception/vector ownership, fault classification and forwarding, interrupt masking, deferred work, and complete host recovery | Not started |
