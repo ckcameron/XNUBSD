@@ -20,7 +20,7 @@ static u_long xnubsd_page_size = PAGE_SIZE;
 static u_int xnubsd_cpu_count;
 static uint64_t xnubsd_physmem_mib;
 static uint64_t xnubsd_physmem_bytes;
-static int xnubsd_page_size_supported;
+static int xnubsd_page_size_target;
 
 SYSCTL_NODE(_kern, OID_AUTO, xnubsd, CTLFLAG_RW | CTLFLAG_MPSAFE, 0,
     "XNUBSD host capability snapshot");
@@ -30,9 +30,9 @@ SYSCTL_UINT(_kern_xnubsd, OID_AUTO, cpu_count, CTLFLAG_RD,
     &xnubsd_cpu_count, 0, "Online CPU count when FKI provider loaded");
 SYSCTL_U64(_kern_xnubsd, OID_AUTO, physmem_mib, CTLFLAG_RD,
     &xnubsd_physmem_mib, 0, "Installed physical memory in MiB");
-SYSCTL_INT(_kern_xnubsd, OID_AUTO, page_size_supported, CTLFLAG_RD,
+SYSCTL_INT(_kern_xnubsd, OID_AUTO, page_size_target, CTLFLAG_RD,
     &xnubsd_page_size_supported, 0,
-    "One when host base pages are 4096 or 16384 bytes");
+    "One when the host page size is a project compatibility target (4096 or 16384 bytes)");
 
 int
 xnubsd_caps_component_init(void)
