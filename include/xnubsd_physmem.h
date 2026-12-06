@@ -27,7 +27,8 @@ struct xnubsd_physmem_range {
 /*
  * Inventory owns one provider arena reference for its lifetime. The provider
  * reference itself is owned by the caller and must outlive this object.
- * Import performs no allocation of host memory and changes no page tables.
+ * Import allocates kernel metadata only; it does not allocate or map arena
+ * pages and does not change any page tables.
  */
 struct xnubsd_physmem {
 	const struct xnubsd_fki_memory_ops *memory_ops;
