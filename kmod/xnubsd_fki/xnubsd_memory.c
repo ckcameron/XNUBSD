@@ -100,6 +100,52 @@ memory_free_runs(struct xnubsd_memory_run *runs, u_int count)
 	}
 }
 
+/*
+ * Translate the host-neutral FKI allocation request into the private arena
+ * provider. This first dispatch implementation supports fragmented regions
+ * only; the current 8 GiB arena minimum and 256 MiB extent ceiling cannot
+ * satisfy a single contiguous allocation.
+ */
+int
+xnubsd_memory_fki_region_alloc(
+    const struct xnubsd_memory_fki_alloc_request *fki_request,
+    xnubsd_memory_handle_t *handle)
+{
+	struct xnubsd_memory_request request;
+
+	if (fki_request == NULL || handle == NULL)
+		return (EINVAL);
+	*handle = 0;
+	if (fki_request->version.major != XNUBSD_MEMORY_FKI_ABI_MAJOR ||
+	    fki_request->version.minor > XNUBSD_MEMORY_FKI_ABI_MINOR ||
+	    fki_request->version.struct_size < sizeof(*fki_request) ||
+	    fki_request->reserved0 != 0 ||
+	    !memory_reserved_fields_zero(fki_request->reserved,
+	    nitems(fki_request->reserved)))
+		return (EINVAL);
+	if (fki_request->allocation_class != XNUBSD_MEMORY_FKI_ALLOC_REGION)
+		return (fki_request->allocation_class ==
+		    XNUBSD_MEMORY_FKI_ALLOC_CONTIG ? EOPNOTSUPP : EINVAL);
+	if ((fki_request->flags & ~(XNUBSD_MEMORY_FKI_ALLOC_F_ZERO |
+	    XNUBSD_MEMORY_FKI_ALLOC_F_WIRED |
+	    XNUBSD_MEMORY_FKI_ALLOC_F_NO_DUMP)) != 0 ||
+	    (fki_request->flags & (XNUBSD_MEMORY_FKI_ALLOC_F_ZERO |
+	    XNUBSD_MEMORY_FKI_ALLOC_F_WIRED)) !=
+	    (XNUBSD_MEMORY_FKI_ALLOC_F_ZERO |
+	    XNUBSD_MEMORY_FKI_ALLOC_F_WIRED))
+		return (EINVAL);
+
+	bzero(&request, sizeof(request));
+	request.version.major = XNUBSD_MEMORY_ABI_MAJOR;
+	request.version.minor = XNUBSD_MEMORY_ABI_MINOR;
+	request.version.struct_size = sizeof(request);
+	request.flags = (uint32_t)fki_request->flags;
+	request.requested_bytes = fki_request->size_bytes;
+	request.alignment_bytes = fki_request->alignment_bytes;
+	request.max_extent_bytes = fki_request->max_extent_bytes;
+	return (xnubsd_memory_reserve(&request, handle));
+}
+
 int
 xnubsd_memory_get_geometry(struct xnubsd_memory_geometry *geometry)
 {
