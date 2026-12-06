@@ -15,7 +15,7 @@
 #include <sys/malloc.h>
 #include <sys/mutex.h>
 #include <sys/systm.h>
-#include <sys/vmem.h>
+#include <sys/queue.h>
 
 #include <vm/vm.h>
 #include <vm/vm_page.h>
@@ -49,7 +49,6 @@ static TAILQ_HEAD(, xnubsd_memory_arena) memory_arenas =
 static struct mtx memory_lock;
 static uint32_t memory_generation;
 static uint32_t memory_next_id;
-static bool memory_initialized;
 
 static bool
 memory_reserved_fields_zero(const uint64_t *fields, size_t count)
@@ -359,7 +358,6 @@ xnubsd_memory_component_init(void)
 	if (memory_generation == 0)
 		memory_generation = 1;
 	memory_next_id = 0;
-	memory_initialized = true;
 	return (0);
 }
 
@@ -371,8 +369,18 @@ xnubsd_memory_component_fini(void)
 		mtx_unlock(&memory_lock);
 		return (EBUSY);
 	}
-	memory_initialized = false;
 	mtx_unlock(&memory_lock);
 	mtx_destroy(&memory_lock);
 	return (0);
+}
+
+bool
+xnubsd_memory_component_busy(void)
+{
+	bool busy;
+
+	mtx_lock(&memory_lock);
+	busy = !TAILQ_EMPTY(&memory_arenas);
+	mtx_unlock(&memory_lock);
+	return (busy);
 }
