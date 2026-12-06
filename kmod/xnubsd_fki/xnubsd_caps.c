@@ -1,9 +1,9 @@
 /*
  * Host capability inventory, linked into xnubsd_fki.ko.
  *
- * These values are a load-time snapshot, not a hotplug-aware admission
- * policy and not a physical-memory reservation. PAGE_SIZE is read from the
- * FreeBSD kernel build; no 4 KiB assumption is made here.
+ * Values are a load-time snapshot, not a hotplug-aware admission policy and
+ * not a physical-memory reservation. PAGE_SIZE comes from the FreeBSD kernel
+ * build; no 4 KiB assumption is made.
  */
 #include <sys/param.h>
 #include <sys/kernel.h>
@@ -50,7 +50,7 @@ xnubsd_caps_component_init(void)
 void
 xnubsd_caps_component_fini(void)
 {
-	/* Snapshot storage is static; no resources require release. */
+	/* Static snapshot storage requires no release operation. */
 }
 
 void
