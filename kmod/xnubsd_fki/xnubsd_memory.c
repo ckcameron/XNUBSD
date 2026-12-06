@@ -177,12 +177,12 @@ xnubsd_memory_reserve(const struct xnubsd_memory_request *request,
 	arena->state = XNUBSD_MEMORY_STATE_RESERVED;
 
 	/*
-	 * VM_ALLOC_NOWAIT is intentional: the pinned 16-CURRENT
-	 * vm_page_alloc_noobj_contig() contract does not accept VM_ALLOC_WAITOK.
-	 * Failure under pressure is returned to the caller; no partially
-	 * constructed reservation is ever published.
+	 * VM_ALLOC_WAITOK is intentional: the pinned no-object contiguous allocator
+	 * accepts it when VM_ALLOC_NORECLAIM is not also set. Reservation is a
+	 * sleepable-thread-context operation. No partially constructed arena is
+	 * published if an extent allocation ultimately fails.
 	 */
-	alloc_flags = VM_ALLOC_NORMAL | VM_ALLOC_NOWAIT |
+	alloc_flags = VM_ALLOC_NORMAL | VM_ALLOC_WAITOK |
 	    VM_ALLOC_WIRED | VM_ALLOC_ZERO;
 	if ((request->flags & XNUBSD_MEMORY_F_NO_DUMP) != 0)
 		alloc_flags |= VM_ALLOC_NODUMP;
