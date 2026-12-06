@@ -6,7 +6,7 @@ XNUBSD is being developed toward functional parity with xnulinux, adapted
 for native FreeBSD/arm64 and the FreeBSD 16-CURRENT kernel environment.
 
 XNUBSD investigates hosting an ARM64 XNU kernel inside native FreeBSD without
-a hypervisor or Linuxulator. The repository now contains an initial KLD source
+a hypervisor or Linuxulator. The repository contains an early two-KLD source
 prototype; it does not yet execute XNU.
 
 ## Scope and platform constraints
@@ -40,15 +40,15 @@ monotonic time, random bytes, bounded text logging), and opaque storage for
 the five architectural PAC key pairs. These are scaffolding, not parity-level
 implementations.
 
-The PAC module intentionally reports **UNKNOWN**. A generic KLD must not
+The PAC component intentionally reports **UNKNOWN**. A generic KLD must not
 assume that reading privileged feature registers is safe or that hardware
 feature presence means FreeBSD has enabled the feature. PAC key storage does
 not install keys into registers and does not isolate XNU's key domain.
 
-Not implemented: physical-memory reservation, independent XNU
-pmap/TLB ownership, CPU entry/exit assembly, PAC key save/install/restore,
-exception and interrupt forwarding, IPI routing, XNU kernel collection
-loading, or device bridges. No XNU code is entered.
+Not implemented: physical-memory reservation, independent XNU pmap/TLB
+ownership, CPU entry/exit assembly, PAC key save/install/restore, exception
+and interrupt forwarding, IPI routing, XNU kernel collection loading, or
+device bridges. No XNU code is entered.
 
 ## Build and checks
 
