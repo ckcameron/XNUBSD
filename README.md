@@ -24,7 +24,7 @@ prototype; it does not yet execute XNU.
 
 ## Source tree
 
-- `kmod/xnubsd` — XNU runtime module boundary (currently bootstrap-only).
+- `kmod/xnubsd` — XNU bootstrap consumer; acquires the FKI provider and queries host memory geometry, but does not enter XNU.
 - `kmod/xnubsd_fki` — FreeBSD host-service provider module, with internal capability, PAC, and preliminary physical-memory arena components.
 - Capabilities, memory, CPU, PAC, and device services are internal components,
   not separate KLDs unless a concrete isolation or lifecycle requirement emerges.
