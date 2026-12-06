@@ -35,11 +35,21 @@ struct xnubsd_arm64_pt_page {
 	uint64_t physical_address;
 };
 
+struct xnubsd_arm64_pt_mapping {
+	struct xnubsd_arm64_pt_mapping *next;
+	uint64_t virtual_address;
+	uint64_t physical_address;
+	uint32_t protection;
+	uint32_t memory_attribute;
+	uint32_t shareability;
+};
+
 struct xnubsd_arm64_pt {
 	struct xnubsd_physmem *inventory;
 	struct xnubsd_arm64_pmap_geometry geometry;
 	struct xnubsd_arm64_pmap_layout layout;
 	struct xnubsd_arm64_pt_page *pages;
+	struct xnubsd_arm64_pt_mapping *mappings;
 	uint64_t root_pa;
 };
 
@@ -106,7 +116,8 @@ pt_page_allocate(struct xnubsd_arm64_pt *pt,
 		*pa = 0;
 		return (ENXIO);
 	}
-	bzero(*address, pt->geometry.translation_granule_size);
+	bzero(*address, MAX((size_t)pt->inventory->host_page_size,
+	    (size_t)pt->geometry.translation_granule_size));
 	page->physical_address = *pa;
 	*record = page;
 	return (0);
@@ -123,7 +134,8 @@ pt_page_release(struct xnubsd_arm64_pt *pt,
 	    pt->geometry.translation_granule_size, page->physical_address);
 	if (address == NULL)
 		return (ENXIO);
-	explicit_bzero(address, pt->geometry.translation_granule_size);
+	explicit_bzero(address, MAX((size_t)pt->inventory->host_page_size,
+	    (size_t)pt->geometry.translation_granule_size));
 	error = xnubsd_physmem_pt_page_free(pt->inventory,
 	    pt->geometry.translation_granule_size, page->physical_address);
 	if (error != 0)
@@ -202,6 +214,7 @@ xnubsd_arm64_pt_map_page(struct xnubsd_arm64_pt *pt, uint64_t va,
     uint32_t shareability)
 {
 	struct xnubsd_arm64_pt_page *new_pages[3];
+	struct xnubsd_arm64_pt_mapping *mapping, *existing;
 	uint64_t leaf_descriptor, descriptor, child_pa, *table, *slot;
 	uint64_t *new_slots[3];
 	void *child_address;
@@ -216,14 +229,43 @@ xnubsd_arm64_pt_map_page(struct xnubsd_arm64_pt *pt, uint64_t va,
 	    shareability, &leaf_descriptor);
 	if (error != 0)
 		return (error);
+	mapping = malloc(sizeof(*mapping), M_XNUBSD_PMAP, M_WAITOK | M_ZERO);
+	for (existing = pt->mappings; existing != NULL;
+	    existing = existing->next) {
+		if (existing->virtual_address == va) {
+			free(mapping, M_XNUBSD_PMAP);
+			return (EEXIST);
+		}
+		if (existing->physical_address != output_pa)
+			continue;
+		if (((protection & XNUBSD_PMAP_PROT_EXEC) != 0 &&
+		    (existing->protection & XNUBSD_PMAP_PROT_WRITE) != 0) ||
+		    ((protection & XNUBSD_PMAP_PROT_WRITE) != 0 &&
+		    (existing->protection & XNUBSD_PMAP_PROT_EXEC) != 0)) {
+			free(mapping, M_XNUBSD_PMAP);
+			return (EACCES);
+		}
+		if (existing->memory_attribute != memory_attribute ||
+		    existing->shareability != shareability) {
+			free(mapping, M_XNUBSD_PMAP);
+			return (EINVAL);
+		}
+	}
+	mapping->virtual_address = va;
+	mapping->physical_address = output_pa;
+	mapping->protection = protection;
+	mapping->memory_attribute = memory_attribute;
+	mapping->shareability = shareability;
 
 	bzero(new_pages, sizeof(new_pages));
 	bzero(new_slots, sizeof(new_slots));
 	count = 0;
 	table = pt_table_address(pt->inventory,
 	    pt->geometry.translation_granule_size, pt->root_pa);
-	if (table == NULL)
+	if (table == NULL) {
+		free(mapping, M_XNUBSD_PMAP);
 		return (ENXIO);
+	}
 
 	for (level = pt->layout.start_level; level < 3; level++) {
 		indices[level - pt->layout.start_level] =
@@ -284,6 +326,8 @@ xnubsd_arm64_pt_map_page(struct xnubsd_arm64_pt *pt, uint64_t va,
 		page->next = pt->pages;
 		pt->pages = page;
 	}
+	mapping->next = pt->mappings;
+	pt->mappings = mapping;
 	return (0);
 
 rollback:
@@ -299,6 +343,7 @@ rollback:
 			pt->pages = page;
 		}
 	}
+	free(mapping, M_XNUBSD_PMAP);
 	return (error);
 }
 
@@ -320,6 +365,7 @@ int
 xnubsd_arm64_pt_destroy(struct xnubsd_arm64_pt *pt)
 {
 	struct xnubsd_arm64_pt_page *page, *next;
+	struct xnubsd_arm64_pt_mapping *mapping, *mapping_next;
 
 	if (pt == NULL)
 		return (EINVAL);
@@ -335,6 +381,10 @@ xnubsd_arm64_pt_destroy(struct xnubsd_arm64_pt *pt)
 		if (error != 0)
 			return (error);
 		pt->pages = next;
+	}
+	for (mapping = pt->mappings; mapping != NULL; mapping = mapping_next) {
+		mapping_next = mapping->next;
+		free(mapping, M_XNUBSD_PMAP);
 	}
 	explicit_bzero(pt, sizeof(*pt));
 	free(pt, M_XNUBSD_PMAP);
