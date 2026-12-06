@@ -49,7 +49,8 @@ preliminary source implementation inside `xnubsd_fki.ko`. A trusted
 kernel-internal dispatch table now connects geometry, fragmented-region
 allocation, metadata query, bootstrap-only extent enumeration, and release
 to that provider. Consumers must hold an FKI provider reference across the
-table and all arena lifetimes. This is not a guest-callable FKI gate. It allocates a
+table lifetime and a separate arena reference while retaining an arena
+handle across calls. This is not a guest-callable FKI gate. It allocates a
 logical arena as bounded physically contiguous runs using the pinned
 no-object allocator, publishes generation-tagged opaque handles only after
 all runs succeed, tracks references, and rolls back partial reservations.
