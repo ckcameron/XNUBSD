@@ -209,8 +209,16 @@ backing range inside one arena extent for normal memory. Separate block
 unmap/protect operations remove or update those descriptors and prune empty
 intermediate tables. Page and block mappings are tracked as physical ranges;
 W^X and memory-attribute alias checks compare overlapping ranges, not merely
-equal base addresses. Block splitting/coalescing, range transactions, and
-concurrent mutation are not implemented.
+equal base addresses. Inactive block splitting and strict coalescing are now implemented. Splitting
+replaces one L1/L2 block with a fully populated child table and prepares all
+child descriptors and metadata before committing the parent descriptor.
+Coalescing is deliberately conservative: every child entry must be a leaf
+mapping at the same level, with contiguous physical addresses and identical
+protection, memory attribute, and shareability. It verifies the table's
+actual descriptors against the metadata before replacing the parent table
+descriptor with a block descriptor. If the old child table cannot be freed,
+its now-unreachable backing remains tracked for destroy retry. Automatic
+partial-range operations and concurrent mutation are not implemented.
 
 `xnubsd_arm64_pt_root_pa()` returns the physical address of the root,
 not a host or XNU virtual address. `xnubsd_arm64_pt_destroy()` frees
