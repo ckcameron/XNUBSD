@@ -1,5 +1,9 @@
 /*
- * Minimal FreeBSD-side FKI service provider.
+ * FreeBSD-side Foreign Kernel Interface provider.
+ *
+ * This is the sole module entry point for host services. Capability
+ * inventory, PAC status, and PAC key-domain storage are linked as internal
+ * components; they do not have independent KLD lifecycles.
  *
  * These routines are kernel-internal services for future in-kernel
  * consumers. They are not yet exposed through a foreign-kernel call gate.
@@ -10,13 +14,10 @@
 #include <sys/systm.h>
 #include <sys/libkern.h>
 #include <sys/time.h>
-#include <sys/malloc.h>
 #include <sys/mutex.h>
-#include <sys/sysctl.h>
-#include <vm/vm.h>
-#include <vm/vm_page.h>
 
 #include <xnubsd_fki_kern.h>
+#include "xnubsd_fki_internal.h"
 
 #ifndef __aarch64__
 #error "XNUBSD supports AArch64/arm64 only"
@@ -64,13 +65,9 @@ xnubsd_fki_query(struct xnubsd_fki_host_caps *caps)
 	local.version.major = XNUBSD_FKI_ABI_MAJOR;
 	local.version.minor = XNUBSD_FKI_ABI_MINOR;
 	local.version.struct_size = sizeof(local);
-	local.page_size = PAGE_SIZE;
-	local.cpu_count = mp_ncpus;
-	local.physical_memory_bytes = (uint64_t)physmem * PAGE_SIZE;
+	xnubsd_caps_fill_host_caps(&local);
 	local.feature_flags = XNUBSD_FKI_CAP_LOG | XNUBSD_FKI_CAP_TIME |
 	    XNUBSD_FKI_CAP_RANDOM;
-	if (PAGE_SIZE == XNUBSD_FKI_PAGE_SIZE)
-		local.feature_flags |= XNUBSD_FKI_CAP_4K_PAGES;
 	*caps = local;
 	return (0);
 }
@@ -114,6 +111,8 @@ xnubsd_fki_log(const char *message, size_t length)
 static int
 xnubsd_fki_modevent(module_t module, int event, void *arg)
 {
+	int error;
+
 	(void)module;
 	(void)arg;
 
@@ -121,9 +120,24 @@ xnubsd_fki_modevent(module_t module, int event, void *arg)
 	case MOD_LOAD:
 		mtx_init(&fki_lock, "xnubsd fki", NULL, MTX_DEF);
 		fki_consumers = 0;
+		fki_loaded = false;
+
+		error = xnubsd_caps_component_init();
+		if (error != 0)
+			goto fail_lock;
+		error = xnubsd_pauth_component_init();
+		if (error != 0)
+			goto fail_caps;
+		error = xnubsd_pauth_domain_component_init();
+		if (error != 0)
+			goto fail_pauth;
+
+		mtx_lock(&fki_lock);
 		fki_loaded = true;
-		printf("xnubsd_fki: host service subset loaded\n");
+		mtx_unlock(&fki_lock);
+		printf("xnubsd_fki: host-service provider loaded\n");
 		return (0);
+
 	case MOD_UNLOAD:
 		mtx_lock(&fki_lock);
 		if (fki_consumers != 0) {
@@ -132,11 +146,30 @@ xnubsd_fki_modevent(module_t module, int event, void *arg)
 		}
 		fki_loaded = false;
 		mtx_unlock(&fki_lock);
+
+		error = xnubsd_pauth_domain_component_fini();
+		if (error != 0) {
+			mtx_lock(&fki_lock);
+			fki_loaded = true;
+			mtx_unlock(&fki_lock);
+			return (error);
+		}
+		xnubsd_pauth_component_fini();
+		xnubsd_caps_component_fini();
 		mtx_destroy(&fki_lock);
 		return (0);
+
 	default:
 		return (EOPNOTSUPP);
 	}
+
+fail_pauth:
+	xnubsd_pauth_component_fini();
+fail_caps:
+	xnubsd_caps_component_fini();
+fail_lock:
+	mtx_destroy(&fki_lock);
+	return (error);
 }
 
 static moduledata_t xnubsd_fki_mod = {
