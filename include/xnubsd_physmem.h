@@ -117,6 +117,7 @@ int xnubsd_arm64_pmap_geometry_validate(
  * a separate host/XNU execution-transition design is complete.
  */
 struct xnubsd_arm64_pt;
+/* On failure, result may be non-NULL if rollback retained owned pages. */
 int xnubsd_arm64_pt_create(struct xnubsd_physmem *,
     const struct xnubsd_arm64_pmap_geometry *, struct xnubsd_arm64_pt **);
 int xnubsd_arm64_pt_map_page(struct xnubsd_arm64_pt *, uint64_t, uint64_t,
