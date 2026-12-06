@@ -2,8 +2,8 @@
 
 | Check | Result for imported source | What it proves |
 |---|---|---|
-| `sh tests/check-source.sh` | Not run in a local checkout | Portable source-contract script now contains 87 positive source predicates; script not executed in this environment |
-| In-memory source-contract review | 73/73 baseline predicates previously passed against fetched branch contents in-memory; 14 new hierarchy predicates separately checked 14/14 in-memory | Presence and consistency checks only; not a C compile or execution test |
+| `sh tests/check-source.sh` | Not run in a local checkout | Portable source-contract script now contains 92 positive source predicates; script not executed in this environment |
+| In-memory source-contract review | 73/73 baseline predicates previously passed against fetched branch contents in-memory; 19 new hierarchy predicates separately checked 19/19 in-memory | Presence and consistency checks only; not a C compile or execution test |
 | Pinned FreeBSD VM allocator/release source audit | Completed against `7d5c3cf5c4aada6bf80b8f9c1416bb7036f2212f` | Candidate API and unmanaged-page release semantics documented; no module linkability or runtime claim |
 | FreeBSD ARM64 direct-map API audit | Completed against `ba5f4f4a9ee3628812e7f6b673dd2c4c99a7140c` | `PHYS_IN_DMAP()` performs a mapping lookup and `PHYS_TO_DMAP()` derives the host VA; source audit only |
 | Memory provider source implementation | Added to FKI KLD; not compiled | Bounded runs, rollback, opaque handles, references, RESERVED-only release path present in source |
