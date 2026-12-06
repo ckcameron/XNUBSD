@@ -225,7 +225,7 @@ xnubsd_arm64_pmap_geometry_validate(
 	    geometry->translation_granule_size)
 		return (EOPNOTSUPP);
 	if (geometry->va_bits < 32 || geometry->va_bits > 48 ||
-	    geometry->pa_bits < 32 || geometry->pa_bits > 52 ||
+	    geometry->pa_bits < 32 || geometry->pa_bits > 48 ||
 	    (geometry->asid_bits != 8 && geometry->asid_bits != 16))
 		return (EINVAL);
 	if (geometry->host_page_size != XNUBSD_ARM64_GRANULE_4K &&
@@ -242,5 +242,51 @@ xnubsd_arm64_pmap_geometry_validate(
 		    start >= pa_limit || length > pa_limit - start)
 			return (EOPNOTSUPP);
 	}
+	return (0);
+}
+
+/*
+ * Compute the number of translation-table levels from the selected granule
+ * and VA width. 4 KiB uses 9 index bits per level; 16 KiB uses 11.
+ * The top level may use fewer index bits than the lower levels.
+ */
+int
+xnubsd_arm64_pmap_layout_compute(
+    const struct xnubsd_physmem *inventory,
+    const struct xnubsd_arm64_pmap_geometry *geometry,
+    struct xnubsd_arm64_pmap_layout *layout)
+{
+	struct xnubsd_arm64_pmap_layout local;
+	uint32_t address_bits, levels, top_bits;
+	int error;
+
+	if (layout == NULL)
+		return (EINVAL);
+	bzero(&local, sizeof(local));
+	error = xnubsd_arm64_pmap_geometry_validate(inventory, geometry);
+	if (error != 0)
+		return (error);
+
+	if (geometry->translation_granule_size ==
+	    XNUBSD_ARM64_GRANULE_4K) {
+		local.page_shift = 12;
+		local.index_bits = 9;
+	} else {
+		local.page_shift = 14;
+		local.index_bits = 11;
+	}
+	local.entries_per_table = 1u << local.index_bits;
+	address_bits = geometry->va_bits - local.page_shift;
+	levels = (address_bits + local.index_bits - 1) /
+	    local.index_bits;
+	if (levels < 2 || levels > 4)
+		return (EOPNOTSUPP);
+	top_bits = address_bits - local.index_bits * (levels - 1);
+	if (top_bits == 0 || top_bits > local.index_bits)
+		return (EINVAL);
+	local.levels = levels;
+	local.start_level = 4 - levels;
+	local.top_level_index_bits = top_bits;
+	*layout = local;
 	return (0);
 }
