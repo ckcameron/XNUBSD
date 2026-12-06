@@ -761,6 +761,129 @@ xnubsd_arm64_pt_split_block(struct xnubsd_arm64_pt *pt, uint64_t va)
 }
 
 
+/*
+ * Coalesce a complete child table back into one block descriptor. This is
+ * deliberately strict: every entry must be a leaf at the same level, every
+ * mapping record must agree on permissions/attributes, and physical ranges
+ * must be contiguous. Partially populated or further-split tables are left
+ * untouched.
+ */
+static int
+pt_coalesce_block(struct xnubsd_arm64_pt *pt, uint64_t va)
+{
+	struct xnubsd_arm64_pt_mapping **mappings, *first, *mapping;
+	struct xnubsd_arm64_pt_page *children[3], *child_page;
+	uint64_t *parent_slots[3], *leaf, *table, descriptor, expected;
+	uint64_t child_size, block_size, physical_base;
+	uint32_t child_level, parent_level, slot_index, count, i;
+	int error;
+
+	first = pt_find_mapping(pt, va, NULL);
+	if (first == NULL || first->level <= pt->layout.start_level ||
+	    first->level > 3)
+		return (ENOENT);
+	child_level = first->level;
+	parent_level = child_level - 1;
+	count = pt->layout.entries_per_table;
+	if (count == 0 || first->length_bytes == 0 ||
+	    first->virtual_address % (first->length_bytes * count) != 0)
+		return (EINVAL);
+	child_size = first->length_bytes;
+	block_size = child_size * count;
+	if (block_size / count != child_size)
+		return (EOVERFLOW);
+	physical_base = first->physical_address;
+	if ((physical_base & (block_size - 1)) != 0)
+		return (EINVAL);
+
+	mappings = mallocarray(count, sizeof(*mappings),
+	    M_XNUBSD_PMAP, M_WAITOK | M_ZERO);
+	if (mappings == NULL)
+		return (ENOMEM);
+	for (i = 0; i < count; i++) {
+		uint64_t child_va, child_pa;
+
+		child_va = first->virtual_address + (uint64_t)i * child_size;
+		child_pa = physical_base + (uint64_t)i * child_size;
+		mapping = pt_find_mapping(pt, child_va, NULL);
+		if (mapping == NULL || mapping->level != child_level ||
+		    mapping->physical_address != child_pa ||
+		    mapping->length_bytes != child_size ||
+		    mapping->protection != first->protection ||
+		    mapping->memory_attribute != first->memory_attribute ||
+		    mapping->shareability != first->shareability) {
+			error = EBUSY;
+			goto out;
+		}
+		mappings[i] = mapping;
+	}
+	bzero(parent_slots, sizeof(parent_slots));
+	bzero(children, sizeof(children));
+	error = pt_mapping_slot(pt, va, child_level, &leaf, parent_slots,
+	    children);
+	if (error != 0)
+		goto out;
+	slot_index = child_level - pt->layout.start_level - 1;
+	child_page = children[slot_index];
+	if (child_page == NULL) {
+		error = EFAULT;
+		goto out;
+	}
+	table = pt_table_address(pt->inventory,
+	    pt->geometry.translation_granule_size,
+	    child_page->physical_address);
+	if (table == NULL) {
+		error = ENXIO;
+		goto out;
+	}
+	for (i = 0; i < count; i++) {
+		error = xnubsd_arm64_pmap_leaf_descriptor(pt->inventory,
+		    &pt->geometry, child_level, mappings[i]->physical_address,
+		    mappings[i]->protection, mappings[i]->memory_attribute,
+		    mappings[i]->shareability, &expected);
+		if (error != 0 || table[i] != expected) {
+			error = EFAULT;
+			goto out;
+		}
+	}
+	error = xnubsd_arm64_pmap_leaf_descriptor(pt->inventory,
+	    &pt->geometry, parent_level, physical_base, first->protection,
+	    first->memory_attribute, first->shareability, &descriptor);
+	if (error != 0)
+		goto out;
+
+	/* Commit: replace the parent table descriptor with the coalesced block. */
+	*parent_slots[slot_index] = descriptor;
+	for (i = 0; i < count; i++) {
+		struct xnubsd_arm64_pt_mapping **link;
+
+		for (link = &pt->mappings; *link != NULL;
+		    link = &(*link)->next) {
+			if (*link == mappings[i]) {
+				*link = mappings[i]->next;
+				break;
+			}
+		}
+		explicit_bzero(mappings[i], sizeof(*mappings[i]));
+		free(mappings[i], M_XNUBSD_PMAP);
+	}
+	/* The table is now unreachable; retain its record if release fails. */
+	(void)pt_release_unreachable_page(pt, child_page);
+	error = 0;
+out:
+	free(mappings, M_XNUBSD_PMAP);
+	return (error);
+}
+
+int
+xnubsd_arm64_pt_coalesce_block(struct xnubsd_arm64_pt *pt, uint64_t va)
+{
+	if (pt == NULL)
+		return (EINVAL);
+	return (pt_coalesce_block(pt, va));
+}
+
+
 
 int
 xnubsd_arm64_pt_unmap_page(struct xnubsd_arm64_pt *pt, uint64_t va)
