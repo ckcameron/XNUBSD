@@ -14,7 +14,7 @@ need kmod/xnubsd_fki/xnubsd_pauth.c 'PAC status unknown'
 need kmod/xnubsd_fki/xnubsd_pauth_domain.c 'explicit_bzero'
 need kmod/xnubsd_fki/xnubsd_pauth_domain.c 'APIA, APIB, APDA, APDB, APGA'
 need include/xnubsd_fki.h 'XNUBSD_FKI_ABI_MINOR 3u'
-need docs/fki-v0.3.md 'Host page size is reported at runtime'
+need docs/fki-v0.3.md 'host_page_size'
 
 # The build must expose only the two intended KLDs.
 need kmod/Makefile 'SUBDIR+=	xnubsd_fki'
