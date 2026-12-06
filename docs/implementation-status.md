@@ -90,8 +90,11 @@ with `EOPNOTSUPP`; the backend's bounded extents cannot satisfy the distinct
 contiguous-allocation contract. An inactive XNU-owned page-table builder now
 supports page/block mappings, split/coalesce, and range unmap/protection, but
 it is not connected to the FKI call gate or an active translation regime. No
-foreign-call gate, TLB shootdown, ASID lifecycle, high-window transaction, or
-active-arena release protocol exists. No memory-mapping capability is
+foreign-call gate, live BBM transaction, TLB shootdown, ASID allocator,
+high-window transaction, or active-arena release protocol exists. The
+architecture contract is documented in
+[arm64-translation-maintenance.md](arm64-translation-maintenance.md); it is
+design-only and authorizes no live translation operation. No memory-mapping capability is
 advertised.
 
 ## Validation status and open gates
