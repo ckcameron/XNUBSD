@@ -10,7 +10,7 @@ See [xnulinux-parity.md](xnulinux-parity.md) for the feature-parity ledger.
 
 | Component | State |
 |---|---|
-| `xnubsd.ko` | ARM64-only bootstrap module; intended XNU runtime boundary |
+| `xnubsd.ko` | ARM64-only bootstrap consumer; acquires FKI provider, validates host memory geometry, and releases provider reference on unload; does not execute XNU |
 | `xnubsd_fki.ko` | FKI provider with capability, PAC-status, PAC-domain, and preliminary memory components; not yet FKI v5 compatible |
 | Memory allocator ABI | v0.2 host-neutral arena request, handle, info, extent, and independent host/XNU geometry declarations |
 | Memory FKI contract | v0.1 host-neutral allocation and mapping request vocabulary; not exported or callable |
@@ -76,7 +76,10 @@ translation-register, ASID, shootdown, cache-maintenance, instruction-cache,
 and quiescence requirements.
 
 The memory dispatch table is now implemented for the supported fragmented
-region path. It is a trusted in-kernel API only. It requires the current
+region path. The `xnubsd.ko` bootstrap module now declares a dependency on
+`xnubsd_fki.ko`, acquires a provider reference, obtains the dispatch table,
+and queries host memory geometry at load. It does not reserve memory or
+enter XNU. It is a trusted in-kernel API only. It requires the current
 provider's 8 GiB minimum reservation and rejects contiguous allocations
 with `EOPNOTSUPP`; the backend's bounded extents cannot satisfy the distinct
 contiguous-allocation contract. No foreign-call gate, XNU pmap, map/unmap
