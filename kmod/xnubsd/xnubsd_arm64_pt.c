@@ -502,10 +502,9 @@ xnubsd_arm64_pt_protect_page(struct xnubsd_arm64_pt *pt, uint64_t va,
 
 	if (pt == NULL)
 		return (EINVAL);
-	bzero(tables, sizeof(tables));
 	bzero(parent_slots, sizeof(parent_slots));
 	bzero(children, sizeof(children));
-	error = pt_leaf_slot(pt, va, &leaf, tables, parent_slots, children);
+	error = pt_leaf_slot(pt, va, &leaf, parent_slots, children);
 	if (error != 0)
 		return (error);
 	for (mapping = pt->mappings; mapping != NULL; mapping = mapping->next) {
