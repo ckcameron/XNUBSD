@@ -285,6 +285,8 @@ xnubsd_physmem_pt_page_alloc(struct xnubsd_physmem *inventory,
 			}
 			if (j != host_pages)
 				continue;
+			if (inventory->page_table_pages_allocated == UINT64_MAX)
+				return (EOVERFLOW);
 			for (j = 0; j < host_pages; j++)
 				physmem_bit_set(range->allocation_map, i + j);
 			inventory->page_table_pages_allocated++;
@@ -303,7 +305,7 @@ xnubsd_physmem_pt_page_free(struct xnubsd_physmem *inventory,
 	uint32_t r;
 
 	if (!physmem_granule_valid(inventory, granule, &host_pages) ||
-	    physical_address == 0 || (physical_address & (granule - 1)) != 0)
+	    (physical_address & (granule - 1)) != 0)
 		return (EINVAL);
 	for (r = 0; r < inventory->range_count; r++) {
 		struct xnubsd_physmem_range *range = &inventory->ranges[r];
