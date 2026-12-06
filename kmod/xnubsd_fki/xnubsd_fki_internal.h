@@ -18,6 +18,9 @@ void xnubsd_pauth_component_fini(void);
 int xnubsd_pauth_domain_component_init(void);
 int xnubsd_pauth_domain_component_fini(void);
 
+int xnubsd_memory_fki_region_alloc(
+    const struct xnubsd_memory_fki_alloc_request *request,
+    xnubsd_memory_handle_t *handle);
 int xnubsd_memory_component_init(void);
 bool xnubsd_memory_component_busy(void);
 int xnubsd_memory_component_fini(void);
