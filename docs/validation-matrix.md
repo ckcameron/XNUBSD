@@ -9,7 +9,8 @@
 | XNU physical-memory inventory | Added to bootstrap KLD; not compiled or invoked | Explicit arena import, extent validation, overlap checks, held arena reference |
 | ARM64 pmap geometry planner | Added to bootstrap KLD; not compiled or executed | Validates initial geometry and derives table shape only |
 | Page-table backing allocator | Added to bootstrap KLD; not compiled or exercised | Host-page ownership tags, granule-specific frees, and aligned first-fit allocation; no physical mappings |
-| ARM64 descriptor encoders | Added to bootstrap KLD; not compiled or hardware/emulator-tested | Encodes table, block, and page descriptors with initial W^X/MAIR/shareability policy |\n| ARM64 table hierarchy builder | Added to bootstrap KLD; not compiled or executed | Allocates/zeros root and intermediate tables, writes level-3 descriptors through validated direct-map pointers, rolls back partial insertion; no activation/cache/TLB work |
+| ARM64 descriptor encoders | Added to bootstrap KLD; not compiled or hardware/emulator-tested | Encodes table, block, and page descriptors with initial W^X/MAIR/shareability policy |
+| ARM64 table hierarchy builder | Added to bootstrap KLD; not compiled or executed | Allocates/zeros root and intermediate tables, writes level-3 descriptors through validated direct-map pointers, rolls back partial insertion; no activation/cache/TLB work |
 | FreeBSD 16-CURRENT/arm64 KLD build (4 KiB) | Not run | No compile claim |
 | FreeBSD 16-CURRENT/arm64 KLD build (16 KiB) | Not run | No compile claim |
 | Module load/unload on FreeBSD/arm64 | Not run | No runtime claim |
