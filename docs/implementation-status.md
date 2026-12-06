@@ -1,15 +1,17 @@
 # Implementation status
 
-This repository contains an early KLD prototype and host-neutral interface designs.
-The target is functional parity with xnulinux, adapted to FreeBSD 16-CURRENT/ARM64.
-This is a source-level milestone, not a claim of a successful FreeBSD build.
-See [xnulinux-parity.md](xnulinux-parity.md) for the workstream ledger.
+This repository contains an early KLD prototype and host-neutral interface
+designs. The target is functional parity with xnulinux, adapted to FreeBSD
+16-CURRENT/ARM64. The loadable-module layout is consolidated to two KLDs:
+the XNU runtime and the FreeBSD FKI host-service provider. This source-level
+reorganization is not a claim of a successful FreeBSD build.
+
+See [xnulinux-parity.md](xnulinux-parity.md) for the feature-parity ledger.
 
 | Component | State |
 |---|---|
 | `xnubsd.ko` | ARM64-only bootstrap module; intended XNU runtime boundary |
-| `xnubsd_fki.ko` | Limited in-kernel FKI service provider; intended FreeBSD host-services boundary |
-| Other existing prototype KLDs | Transitional scaffolding; planned consolidation into the two-module architecture |
+| `xnubsd_fki.ko` | FKI provider with internal capability, PAC-status, and PAC-domain components |
 | Memory ABI | v0.2 host-neutral request, handle, info, extent, and independent host/XNU geometry declarations |
 | Memory provider | Not implemented; no physical pages are allocated or reserved |
 | XNU execution | Not implemented |
@@ -17,13 +19,26 @@ See [xnulinux-parity.md](xnulinux-parity.md) for the workstream ledger.
 | Exception/interrupt forwarding | Not implemented |
 | PAC hardware key switching | Not implemented |
 
+## Consolidation milestone
+
+The build list contains only `xnubsd` and `xnubsd_fki`. The previous
+standalone capability, PAC-status, and PAC-domain KLDs have been converted
+into internal source components linked into `xnubsd_fki.ko`. The FKI
+provider initializes these components in order and unwinds initialized
+components if a later initialization step fails. Unload is refused while
+cooperating FKI consumers or PAC domains remain.
+
+The FKI host capability ABI no longer defines a fixed 4 KiB page-size
+constant. Host page size is reported at runtime. The inventory identifies
+4 KiB and 16 KiB as project target configurations; this flag is not a
+validation result.
+
 ## Memory-interface milestone
 
-See [memory-interface-v0.2.md](memory-interface-v0.2.md). The design uses a
-logical arena made of bounded physical extents, initially targeting a
-configurable reservation of at least 8 GiB. It deliberately avoids requiring
-one physically contiguous 8 GiB range. Reservation is explicit, all-or-nothing,
-zero-before-exposure, and pinned for the lifetime of the XNU consumer.
+See [memory-interface-v0.2.md](memory-interface-v0.2.md). The design keeps
+FreeBSD host-page, XNU VM-page, and ARM64 translation-granule geometry
+independent. It specifies a logical arena made of bounded physical extents,
+initially targeting a configurable reservation of at least 8 GiB.
 
 The headers define the intended host-neutral ABI and private FreeBSD kernel
 provider calls. They are declarations only; the allocator, rollback path,
@@ -33,13 +48,11 @@ unimplemented.
 ## Known engineering caveats
 
 The KLD code has not been compiled against the FreeBSD 16-CURRENT source tree.
-API names, include paths, module dependencies, sysctl macros, VM allocator
-semantics, 4 KiB/16 KiB page configurations, and loader behavior must be checked
-against the exact pinned target revision. The VM allocator API
-and release semantics must be verified against the exact FreeBSD revision
-before implementation.
+API names, include paths, module dependencies, sysctl registration, VM
+allocator semantics, 4 KiB/16 KiB page configurations, and loader behavior
+must be checked against the exact pinned target revision. VM allocator and
+release semantics must be verified before implementation.
 
-No XNU code is included in this prototype. The project now tracks reference
-capabilities in [xnulinux-parity.md](xnulinux-parity.md). The XNU machine layer,
-loader, world switch, device bridges, tooling, and integration tests remain to
-be ported or independently implemented with license boundaries preserved.
+No XNU code is included in this prototype. The XNU machine layer, loader,
+world switch, device bridges, tooling, and integration tests remain to be
+ported or independently implemented with license boundaries preserved.
