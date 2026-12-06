@@ -49,7 +49,7 @@ implementation must not rely on a stale FreeBSD TTBR0 snapshot across a host
 schedule or migration; the XNULinux reference explicitly refreshes the host
 state around upcalls for this reason.
 
-## Descriptor mutation: break-before-make
+## Descriptor mutation: Break-before-make
 
 Every live descriptor replacement must be classified by the ARM ARM rules for
 the descriptor type, output address, attributes, and translation regime.
