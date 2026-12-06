@@ -16,7 +16,9 @@ See [xnulinux-parity.md](xnulinux-parity.md) for the feature-parity ledger.
 | Memory FKI contract | v0.1 host-neutral allocation and mapping request vocabulary; not exported or callable |
 | Memory provider | Preliminary source implementation in `xnubsd_fki.ko`; no FreeBSD build/runtime validation |
 | XNU physical-memory inventory | Source implementation added; explicit import only; no runtime validation |
-| ARM64 pmap geometry planner | Source implementation derives 4 KiB/16 KiB table layout; no page tables or register programming |\n| Page-table backing allocator | Source implementation allocates granule-sized PA backing while accounting in host-page units; no mapping or table initialization |\n| ARM64 descriptor encoders | Source implementation encodes table/page/block descriptors and initial MAIR policy; no hardware validation |
+| ARM64 pmap geometry planner | Source implementation derives 4 KiB/16 KiB table layout; no page tables or register programming |
+| Page-table backing allocator | Source implementation allocates granule-sized PA backing while accounting in host-page units; no mapping or table initialization |
+| ARM64 descriptor encoders | Source implementation encodes table/page/block descriptors and initial MAIR policy; no hardware validation |
 | Independent XNU pmap/TLB | Architecture and contract specified; page-table construction and TLB implementation not started |
 | XNU execution | Not implemented |
 | Exception/interrupt forwarding | Not implemented |
