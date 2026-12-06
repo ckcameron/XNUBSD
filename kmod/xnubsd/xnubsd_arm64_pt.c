@@ -366,6 +366,7 @@ xnubsd_arm64_pt_destroy(struct xnubsd_arm64_pt *pt)
 {
 	struct xnubsd_arm64_pt_page *page, *next;
 	struct xnubsd_arm64_pt_mapping *mapping, *mapping_next;
+	int error;
 
 	if (pt == NULL)
 		return (EINVAL);
@@ -374,8 +375,6 @@ xnubsd_arm64_pt_destroy(struct xnubsd_arm64_pt *pt)
 	 * translation register and that no hardware walker can reach it.
 	 */
 	while ((page = pt->pages) != NULL) {
-		int error;
-
 		next = page->next;
 		error = pt_page_release(pt, page);
 		if (error != 0)
