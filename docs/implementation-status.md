@@ -10,7 +10,7 @@ See [xnulinux-parity.md](xnulinux-parity.md) for the workstream ledger.
 | `xnubsd.ko` | ARM64-only bootstrap module; intended XNU runtime boundary |
 | `xnubsd_fki.ko` | Limited in-kernel FKI service provider; intended FreeBSD host-services boundary |
 | Other existing prototype KLDs | Transitional scaffolding; planned consolidation into the two-module architecture |
-| Memory ABI | v0.1 host-neutral request, handle, info, and extent declarations |
+| Memory ABI | v0.2 host-neutral request, handle, info, extent, and independent host/XNU geometry declarations |
 | Memory provider | Not implemented; no physical pages are allocated or reserved |
 | XNU execution | Not implemented |
 | Independent XNU pmap/TLB | Not implemented |
@@ -19,7 +19,7 @@ See [xnulinux-parity.md](xnulinux-parity.md) for the workstream ledger.
 
 ## Memory-interface milestone
 
-See [memory-interface-v0.1.md](memory-interface-v0.1.md). The design uses a
+See [memory-interface-v0.2.md](memory-interface-v0.2.md). The design uses a
 logical arena made of bounded physical extents, initially targeting a
 configurable reservation of at least 8 GiB. It deliberately avoids requiring
 one physically contiguous 8 GiB range. Reservation is explicit, all-or-nothing,
