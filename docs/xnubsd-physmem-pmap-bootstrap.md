@@ -186,9 +186,13 @@ alignment, PA/protection/attribute policy, then walks the configured levels:
 5. Reject duplicate leaf mappings and block/table collisions.
 
 A failed insertion removes any intermediate descriptors created by that
-insertion, zeroes the corresponding pages where directly accessible, and
-returns their backing allocations. Calls are serialized by the caller;
-there is no internal pmap lock. Allocation can sleep and must be invoked from
+insertion, zeroes the corresponding complete host-page ownership units where
+directly accessible, and returns their backing allocations. The builder also
+tracks physical-page aliases: it rejects a writable/executable alias pair
+and rejects inconsistent memory-attribute or shareability aliases for the
+same physical page. Calls are serialized by the caller;
+there is no internal pmap lock. The physical-memory inventory must outlive the
+hierarchy object. Allocation can sleep and must be invoked from
 a sleepable thread context. The first implementation maps individual pages;
 block mapping, unmap/protect transactions, and concurrent mutation are not
 implemented.
