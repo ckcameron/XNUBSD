@@ -60,9 +60,13 @@ architectural keys or isolate XNU's PAC state.
 
 ## Not implemented
 
-No foreign-kernel call gate, asynchronous completion mechanism, event queue,
-physical-memory allocator, XNU pmap, per-CPU callback path, CPU lifecycle
-notification, interrupt/IPI forwarding, or XNU entry/exit assembly exists.
+No foreign-kernel call gate, asynchronous completion mechanism, or event queue
+exists. A preliminary physical-memory allocator and inactive XNU-owned ARM64
+page-table builder now exist as source prototypes, including page/block map,
+unmap, protect, split/coalesce, and range operations. They are not connected
+to a guest-callable FKI transport, are not activated, and have not been built
+or exercised on FreeBSD. Per-CPU callback paths, CPU lifecycle notification,
+interrupt/IPI forwarding, and XNU entry/exit assembly remain unimplemented.
 
 ## Build and validation
 
