@@ -1,0 +1,320 @@
+/*
+ * Construction of an inactive ARM64 stage-1 translation-table hierarchy.
+ *
+ * Table memory is owned by the XNUBSD FKI arena. This code accesses it via
+ * FreeBSD's pre-existing ARM64 direct map; it never installs a FreeBSD KVA
+ * as an XNU virtual mapping. It refuses table pages that are not wholly
+ * represented in the direct map. There is deliberately no fallback to
+ * pmap_kenter(), pmap_mapdev(), or an unmanaged-PA guess.
+ *
+ * The resulting tables are never activated here. No TTBR/TCR/MAIR/SCTLR
+ * writes, cache maintenance, barriers, TLB invalidations, ASID management,
+ * or CPU-state transitions are performed by this component.
+ */
+#include <sys/param.h>
+#include <sys/errno.h>
+#include <sys/kernel.h>
+#include <sys/libkern.h>
+#include <sys/malloc.h>
+#include <sys/systm.h>
+
+#include <machine/pmap.h>
+#include <machine/vmparam.h>
+
+#include <xnubsd_physmem.h>
+
+#ifndef PMAP_HAS_DMAP
+#error "XNUBSD page-table construction requires the ARM64 direct map"
+#endif
+
+MALLOC_DEFINE(M_XNUBSD_PMAP, "xnubsd_pmap",
+    "XNUBSD ARM64 translation-table metadata");
+
+struct xnubsd_arm64_pt_page {
+	struct xnubsd_arm64_pt_page *next;
+	uint64_t physical_address;
+};
+
+struct xnubsd_arm64_pt {
+	struct xnubsd_physmem *inventory;
+	struct xnubsd_arm64_pmap_geometry geometry;
+	struct xnubsd_arm64_pmap_layout layout;
+	struct xnubsd_arm64_pt_page *pages;
+	uint64_t root_pa;
+};
+
+static uint64_t
+pt_output_mask(const struct xnubsd_arm64_pmap_geometry *geometry)
+{
+	uint64_t pa_mask, page_mask;
+
+	pa_mask = (UINT64_C(1) << geometry->pa_bits) - 1;
+	page_mask = (UINT64_C(1) <<
+	    (geometry->translation_granule_size == XNUBSD_ARM64_GRANULE_4K ?
+	    12 : 14)) - 1;
+	return (pa_mask & ~page_mask);
+}
+
+/*
+ * Direct-map validation is done at host-page intervals. A physical range
+ * lying between dmap_phys_base and dmap_phys_max is not necessarily mapped:
+ * the ARM64 direct map can contain holes.
+ */
+static void *
+pt_table_address(struct xnubsd_physmem *inventory, uint64_t pa)
+{
+	uint64_t offset;
+	uint32_t granule;
+
+	granule = inventory->host_page_size;
+	if (pa % XNUBSD_ARM64_GRANULE_4K != 0)
+		return (NULL);
+	for (offset = 0; offset < inventory->host_page_size;
+	    offset += granule) {
+		if (!PHYS_IN_DMAP(pa + offset))
+			return (NULL);
+	}
+	if (!PHYS_IN_DMAP(pa + inventory->host_page_size - 1))
+		return (NULL);
+	return (PHYS_TO_DMAP(pa));
+}
+
+static int
+pt_page_allocate(struct xnubsd_arm64_pt *pt,
+    struct xnubsd_arm64_pt_page **record, uint64_t *pa, void **address)
+{
+	struct xnubsd_arm64_pt_page *page;
+	int error;
+
+	*record = NULL;
+	*pa = 0;
+	*address = NULL;
+	page = malloc(sizeof(*page), M_XNUBSD_PMAP, M_WAITOK | M_ZERO);
+	error = xnubsd_physmem_pt_page_alloc(pt->inventory,
+	    pt->geometry.translation_granule_size, pa);
+	if (error != 0) {
+		free(page, M_XNUBSD_PMAP);
+		return (error);
+	}
+	*address = pt_table_address(pt->inventory, *pa);
+	if (*address == NULL) {
+		(void)xnubsd_physmem_pt_page_free(pt->inventory,
+		    pt->geometry.translation_granule_size, *pa);
+		free(page, M_XNUBSD_PMAP);
+		*pa = 0;
+		return (ENXIO);
+	}
+	bzero(*address, pt->geometry.translation_granule_size);
+	page->physical_address = *pa;
+	*record = page;
+	return (0);
+}
+
+static void
+pt_page_release(struct xnubsd_arm64_pt *pt,
+    struct xnubsd_arm64_pt_page *page)
+{
+	void *address;
+
+	address = pt_table_address(pt->inventory, page->physical_address);
+	if (address != NULL)
+		explicit_bzero(address, pt->geometry.translation_granule_size);
+	(void)xnubsd_physmem_pt_page_free(pt->inventory,
+	    pt->geometry.translation_granule_size, page->physical_address);
+	free(page, M_XNUBSD_PMAP);
+}
+
+static bool
+pt_va_canonical(const struct xnubsd_arm64_pmap_geometry *geometry,
+    uint64_t va)
+{
+	uint64_t low_mask, sign;
+
+	low_mask = (UINT64_C(1) << geometry->va_bits) - 1;
+	sign = UINT64_C(1) << (geometry->va_bits - 1);
+	if ((va & sign) == 0)
+		return ((va & ~low_mask) == 0);
+	return ((va & ~low_mask) == ~low_mask);
+}
+
+static uint32_t
+pt_index(const struct xnubsd_arm64_pt *pt, uint64_t va, uint32_t level)
+{
+	uint32_t bits, shift;
+	uint64_t mask;
+
+	bits = level == pt->layout.start_level ?
+	    pt->layout.top_level_index_bits : pt->layout.index_bits;
+	shift = pt->layout.page_shift +
+	    (3 - level) * pt->layout.index_bits;
+	mask = (UINT64_C(1) << bits) - 1;
+	return ((uint32_t)((va >> shift) & mask));
+}
+
+int
+xnubsd_arm64_pt_create(struct xnubsd_physmem *inventory,
+    const struct xnubsd_arm64_pmap_geometry *geometry,
+    struct xnubsd_arm64_pt **result)
+{
+	struct xnubsd_arm64_pt *pt;
+	struct xnubsd_arm64_pt_page *root;
+	void *address;
+	uint64_t pa;
+	int error;
+
+	if (result == NULL)
+		return (EINVAL);
+	*result = NULL;
+	error = xnubsd_arm64_pmap_geometry_validate(inventory, geometry);
+	if (error != 0)
+		return (error);
+	pt = malloc(sizeof(*pt), M_XNUBSD_PMAP, M_WAITOK | M_ZERO);
+	pt->inventory = inventory;
+	pt->geometry = *geometry;
+	error = xnubsd_arm64_pmap_layout_compute(inventory, geometry,
+	    &pt->layout);
+	if (error != 0)
+		goto fail;
+	error = pt_page_allocate(pt, &root, &pa, &address);
+	if (error != 0)
+		goto fail;
+	pt->root_pa = pa;
+	pt->pages = root;
+	*result = pt;
+	return (0);
+
+fail:
+	free(pt, M_XNUBSD_PMAP);
+	return (error);
+}
+
+int
+xnubsd_arm64_pt_map_page(struct xnubsd_arm64_pt *pt, uint64_t va,
+    uint64_t output_pa, uint32_t protection, uint32_t memory_attribute,
+    uint32_t shareability)
+{
+	struct xnubsd_arm64_pt_page *new_pages[3];
+	uint64_t new_pas[3], descriptor, child_pa, *table, *slot;
+	void *child_address;
+	uint32_t indices[3], level, count, i;
+	int error;
+
+	if (pt == NULL || !pt_va_canonical(&pt->geometry, va) ||
+	    (va & ((UINT64_C(1) << pt->layout.page_shift) - 1)) != 0)
+		return (EINVAL);
+	error = xnubsd_arm64_pmap_leaf_descriptor(pt->inventory,
+	    &pt->geometry, 3, output_pa, protection, memory_attribute,
+	    shareability, &descriptor);
+	if (error != 0)
+		return (error);
+
+	bzero(new_pages, sizeof(new_pages));
+	bzero(new_pas, sizeof(new_pas));
+	count = 0;
+	table = pt_table_address(pt->inventory, pt->root_pa);
+	if (table == NULL)
+		return (ENXIO);
+
+	for (level = pt->layout.start_level; level < 3; level++) {
+		indices[level - pt->layout.start_level] =
+		    pt_index(pt, va, level);
+		slot = &table[indices[level - pt->layout.start_level]];
+		if ((*slot & 1) == 0) {
+			struct xnubsd_arm64_pt_page *page;
+
+			error = pt_page_allocate(pt, &page, &child_pa,
+			    &child_address);
+			if (error != 0)
+				goto rollback;
+			error = xnubsd_arm64_pmap_table_descriptor(
+			    pt->inventory, &pt->geometry, level, child_pa,
+			    &descriptor);
+			if (error != 0) {
+				pt_page_release(pt, page);
+				goto rollback;
+			}
+			*slot = descriptor;
+			new_pages[count] = page;
+			new_pas[count] = (uint64_t)(uintptr_t)slot;
+			count++;
+			table = child_address;
+		} else {
+			if ((*slot & 3) != 3) {
+				error = EEXIST;
+				goto rollback;
+			}
+			child_pa = *slot & pt_output_mask(&pt->geometry);
+			if (!xnubsd_physmem_contains(pt->inventory, child_pa,
+			    pt->geometry.translation_granule_size)) {
+				error = EFAULT;
+				goto rollback;
+			}
+			table = pt_table_address(pt->inventory, child_pa);
+			if (table == NULL) {
+				error = ENXIO;
+				goto rollback;
+			}
+		}
+	}
+
+	i = pt_index(pt, va, 3);
+	if ((table[i] & 1) != 0) {
+		error = EEXIST;
+		goto rollback;
+	}
+	table[i] = descriptor;
+	while (count != 0) {
+		struct xnubsd_arm64_pt_page *page;
+
+		page = new_pages[--count];
+		page->next = pt->pages;
+		pt->pages = page;
+	}
+	return (0);
+
+rollback:
+	while (count != 0) {
+		struct xnubsd_arm64_pt_page *page;
+
+		count--;
+		slot = (uint64_t *)(uintptr_t)new_pas[count];
+		*slot = 0;
+		page = new_pages[count];
+		pt_page_release(pt, page);
+	}
+	return (error);
+}
+
+uint64_t
+xnubsd_arm64_pt_root_pa(const struct xnubsd_arm64_pt *pt)
+{
+	return (pt == NULL ? 0 : pt->root_pa);
+}
+
+void
+xnubsd_arm64_pt_layout(const struct xnubsd_arm64_pt *pt,
+    struct xnubsd_arm64_pmap_layout *layout)
+{
+	if (pt != NULL && layout != NULL)
+		*layout = pt->layout;
+}
+
+int
+xnubsd_arm64_pt_destroy(struct xnubsd_arm64_pt *pt)
+{
+	struct xnubsd_arm64_pt_page *page, *next;
+
+	if (pt == NULL)
+		return (EINVAL);
+	/*
+	 * Caller must guarantee that this root has never been installed in a
+	 * translation register and that no hardware walker can reach it.
+	 */
+	for (page = pt->pages; page != NULL; page = next) {
+		next = page->next;
+		pt_page_release(pt, page);
+	}
+	explicit_bzero(pt, sizeof(*pt));
+	free(pt, M_XNUBSD_PMAP);
+	return (0);
+}
