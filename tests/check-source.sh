@@ -26,7 +26,7 @@ need include/xnubsd_memory_fki.h 'XNUBSD_MEMORY_FKI_ALLOC_REGION'
 need include/xnubsd_memory_fki.h 'XNUBSD_MEMORY_FKI_ALLOC_CONTIG'
 need include/xnubsd_memory_fki.h 'xnubsd_memory_fki_map_request'
 need include/xnubsd_memory_fki.h 'WRITE|EXECUTE'
-need docs/xnubsd-memory-fki-contract.md 'FreeBSD\x27s active'
+need docs/xnubsd-memory-fki-contract.md "FreeBSD's active"
 need docs/xnubsd-memory-fki-contract.md 'Unmap must remove the translation'
 need docs/xnubsd-memory-fki-contract.md 'No memory mapping capability is advertised'
 need docs/implementation-status.md 'Memory FKI contract'
