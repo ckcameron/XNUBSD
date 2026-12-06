@@ -126,7 +126,7 @@ xnubsd_memory_reserve(const struct xnubsd_memory_request *request,
 {
 	struct xnubsd_memory_arena *arena;
 	uint64_t alignment, extent_bytes, remaining, chunk_bytes;
-	uint64_t extent_count64, total_pages64;
+	uint64_t extent_count64;
 	u_long npages;
 	u_int i;
 	int alloc_flags;
@@ -153,8 +153,7 @@ xnubsd_memory_reserve(const struct xnubsd_memory_request *request,
 
 	alignment = request->alignment_bytes == 0 ? PAGE_SIZE :
 	    request->alignment_bytes;
-	if (!powerof2(alignment) || alignment < PAGE_SIZE ||
-	    alignment > (uint64_t)ULONG_MAX)
+	if (!powerof2(alignment) || alignment < PAGE_SIZE)
 		return (EINVAL);
 
 	extent_bytes = request->max_extent_bytes == 0 ?
@@ -163,9 +162,6 @@ xnubsd_memory_reserve(const struct xnubsd_memory_request *request,
 	    extent_bytes < PAGE_SIZE || (extent_bytes & PAGE_MASK) != 0)
 		return (EINVAL);
 
-	total_pages64 = request->requested_bytes / PAGE_SIZE;
-	if (total_pages64 > ULONG_MAX)
-		return (EOVERFLOW);
 	/* Subtract before dividing to avoid addition overflow. */
 	extent_count64 = 1 + (request->requested_bytes - 1) / extent_bytes;
 	if (extent_count64 == 0 ||
