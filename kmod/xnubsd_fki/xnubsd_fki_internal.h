@@ -1,7 +1,6 @@
 /*
  * Internal declarations shared by components of xnubsd_fki.ko.
- *
- * This header is FreeBSD-private and must never be included by XNU code.
+ * FreeBSD-private; never include this from XNU code.
  */
 #ifndef _XNUBSD_FKI_INTERNAL_H_
 #define _XNUBSD_FKI_INTERNAL_H_
