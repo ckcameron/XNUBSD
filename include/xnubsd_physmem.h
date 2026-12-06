@@ -57,11 +57,25 @@ void xnubsd_physmem_destroy(struct xnubsd_physmem *inventory);
 bool xnubsd_physmem_contains(const struct xnubsd_physmem *inventory,
     uint64_t physical_address, uint64_t length_bytes);
 
+struct xnubsd_arm64_pmap_layout {
+	uint32_t page_shift;
+	uint32_t index_bits;
+	uint32_t entries_per_table;
+	uint32_t levels;
+	uint32_t start_level;
+	uint32_t top_level_index_bits;
+};
+
 /*
- * Validate the initial ARM64 pmap geometry contract. This does not create
- * tables, program translation registers, or enable a translation regime.
- * Initial XNU VM page size equals the selected translation granule.
+ * Validate the initial ARM64 pmap geometry and derive its translation-table
+ * shape. This does not allocate tables, program translation registers, or
+ * enable a translation regime. Initial XNU VM page size equals the granule.
  */
+int xnubsd_arm64_pmap_layout_compute(
+    const struct xnubsd_physmem *inventory,
+    const struct xnubsd_arm64_pmap_geometry *geometry,
+    struct xnubsd_arm64_pmap_layout *layout);
+
 int xnubsd_arm64_pmap_geometry_validate(
     const struct xnubsd_physmem *inventory,
     const struct xnubsd_arm64_pmap_geometry *geometry);
