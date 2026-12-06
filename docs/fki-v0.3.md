@@ -21,7 +21,7 @@ without pretending either has already passed validation.
 
 The capability structure continues to report:
 - ABI version and structure size;
-- host base-page size in bytes;
+- FreeBSD host base-page size in bytes;
 - online CPU count snapshot;
 - installed physical-memory bytes;
 - implemented FKI service flags.
