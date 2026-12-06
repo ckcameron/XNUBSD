@@ -668,6 +668,58 @@ xnubsd_arm64_pt_unmap_page(struct xnubsd_arm64_pt *pt, uint64_t va)
 	}
 	return (0);
 }
+int
+xnubsd_arm64_pt_unmap_block(struct xnubsd_arm64_pt *pt, uint64_t va)
+{
+	struct xnubsd_arm64_pt_mapping **link, *mapping;
+	struct xnubsd_arm64_pt_page *children[3];
+	uint64_t *parent_slots[3], *leaf;
+	uint32_t mapping_level, level, slot_index;
+	int error;
+
+	if (pt == NULL)
+		return (EINVAL);
+	mapping = NULL;
+	for (mapping = pt->mappings; mapping != NULL; mapping = mapping->next) {
+		if (mapping->virtual_address == va && mapping->level < 3)
+			break;
+	}
+	if (mapping == NULL)
+		return (ENOENT);
+	bzero(parent_slots, sizeof(parent_slots));
+	bzero(children, sizeof(children));
+	error = pt_mapping_slot(pt, va, mapping->level, &leaf, parent_slots, children);
+	if (error != 0)
+		return (error);
+	for (link = &pt->mappings; (mapping = *link) != NULL;
+	    link = &mapping->next) {
+		if (mapping->virtual_address == va)
+			break;
+	}
+	if (mapping == NULL)
+		return (EFAULT);
+	mapping_level = mapping->level;
+	*leaf = 0;
+	*link = mapping->next;
+	explicit_bzero(mapping, sizeof(*mapping));
+	free(mapping, M_XNUBSD_PMAP);
+
+	/*
+	 * The hierarchy is never active, so no hardware walker or TLB can
+	 * observe these edits. Remove empty child tables bottom-up. A page
+	 * whose backing cannot be released remains owned by pt->pages and is
+	 * reclaimed by a later destroy attempt.
+	 */
+	for (level = mapping_level; level > pt->layout.start_level; level--) {
+		slot_index = level - pt->layout.start_level - 1;
+		if (!pt_table_is_empty(pt,
+		    children[slot_index]->physical_address))
+			break;
+		*parent_slots[slot_index] = 0;
+		(void)pt_release_unreachable_page(pt, children[slot_index]);
+	}
+	return (0);
+}
 
 int
 xnubsd_arm64_pt_protect_page(struct xnubsd_arm64_pt *pt, uint64_t va,
