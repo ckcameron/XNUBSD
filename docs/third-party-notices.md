@@ -5,6 +5,19 @@ potential source imports. It is an attribution and provenance guide, not a
 substitute for reviewing the license header and license file accompanying
 each imported file.
 
+## xnulinux (AFK-surf)
+
+- **Project:** xnulinux.
+- **Repository:** https://github.com/AFK-surf/xnulinux
+- **Acknowledgement:** XNUBSD acknowledges the developers and contributors
+  to xnulinux as the principal architectural reference for its ARM64
+  hosted-XNU research, including the host/guest service separation expressed
+  through the Foreign Kernel Interface (FKI).
+- **Relationship:** XNUBSD is an independent FreeBSD-oriented implementation.
+  It draws on xnulinux's published architecture and design concepts; it does
+  not copy or port the Linux host-kernel implementation. This acknowledgement
+  is not an assertion of endorsement by xnulinux's maintainers.
+
 ## Apple XNU
 
 - **Project:** XNU, the hybrid kernel used in Apple's Darwin operating system.
