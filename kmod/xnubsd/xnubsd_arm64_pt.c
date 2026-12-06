@@ -467,6 +467,159 @@ rollback:
 	free(mapping, M_XNUBSD_PMAP);
 	return (error);
 }
+int
+xnubsd_arm64_pt_map_block(struct xnubsd_arm64_pt *pt, uint64_t va,
+    uint64_t output_pa, uint32_t target_level, uint32_t protection,
+    uint32_t memory_attribute, uint32_t shareability)
+{
+	struct xnubsd_arm64_pt_page *new_pages[3];
+	struct xnubsd_arm64_pt_mapping *mapping, *existing;
+	uint64_t leaf_descriptor, descriptor, child_pa, *table, *slot;
+	uint64_t *new_slots[3];
+	void *child_address;
+	uint32_t indices[3], level, count, i, shift;
+	uint64_t mapping_size;
+	int error;
+
+	if (pt == NULL || (target_level != 1 && target_level != 2) ||
+	    target_level < pt->layout.start_level)
+		return (EINVAL);
+	shift = pt->layout.page_shift +
+	    (3 - target_level) * pt->layout.index_bits;
+	mapping_size = UINT64_C(1) << shift;
+	if (!pt_va_canonical(&pt->geometry, va) ||
+	    va > UINT64_MAX - (mapping_size - 1) ||
+	    !pt_va_canonical(&pt->geometry, va + mapping_size - 1) ||
+	    (va & (mapping_size - 1)) != 0 ||
+	    (output_pa & (mapping_size - 1)) != 0)
+		return (EINVAL);
+	error = xnubsd_arm64_pmap_leaf_descriptor(pt->inventory,
+	    &pt->geometry, target_level, output_pa, protection, memory_attribute,
+	    shareability, &leaf_descriptor);
+	if (error != 0)
+		return (error);
+	mapping = malloc(sizeof(*mapping), M_XNUBSD_PMAP, M_WAITOK | M_ZERO);
+	for (existing = pt->mappings; existing != NULL;
+	    existing = existing->next) {
+		if (existing->virtual_address == va) {
+			free(mapping, M_XNUBSD_PMAP);
+			return (EEXIST);
+		}
+		if (output_pa >= existing->physical_address + existing->length_bytes ||
+		    existing->physical_address >= output_pa + mapping_size)
+			continue;
+		if (((protection & XNUBSD_PMAP_PROT_EXEC) != 0 &&
+		    (existing->protection & XNUBSD_PMAP_PROT_WRITE) != 0) ||
+		    ((protection & XNUBSD_PMAP_PROT_WRITE) != 0 &&
+		    (existing->protection & XNUBSD_PMAP_PROT_EXEC) != 0)) {
+			free(mapping, M_XNUBSD_PMAP);
+			return (EACCES);
+		}
+		if (existing->memory_attribute != memory_attribute ||
+		    existing->shareability != shareability) {
+			free(mapping, M_XNUBSD_PMAP);
+			return (EINVAL);
+		}
+	}
+	mapping->virtual_address = va;
+	mapping->physical_address = output_pa;
+	mapping->protection = protection;
+	mapping->memory_attribute = memory_attribute;
+	mapping->shareability = shareability;
+	mapping->level = target_level;
+	mapping->length_bytes = mapping_size;
+
+	bzero(new_pages, sizeof(new_pages));
+	bzero(new_slots, sizeof(new_slots));
+	count = 0;
+	table = pt_table_address(pt->inventory,
+	    pt->geometry.translation_granule_size, pt->root_pa);
+	if (table == NULL) {
+		free(mapping, M_XNUBSD_PMAP);
+		return (ENXIO);
+	}
+
+	for (level = pt->layout.start_level; level < target_level; level++) {
+		indices[level - pt->layout.start_level] =
+		    pt_index(pt, va, level);
+		slot = &table[indices[level - pt->layout.start_level]];
+		if ((*slot & 1) == 0) {
+			struct xnubsd_arm64_pt_page *page;
+
+			error = pt_page_allocate(pt, &page, &child_pa,
+			    &child_address);
+			if (error != 0)
+				goto rollback;
+			error = xnubsd_arm64_pmap_table_descriptor(
+			    pt->inventory, &pt->geometry, level, child_pa,
+			    &descriptor);
+			if (error != 0) {
+				if (pt_page_release(pt, page) != 0) {
+					page->next = pt->pages;
+					pt->pages = page;
+				}
+				goto rollback;
+			}
+			*slot = descriptor;
+			new_pages[count] = page;
+			new_slots[count] = slot;
+			count++;
+			table = child_address;
+		} else {
+			if ((*slot & 3) != 3) {
+				error = EEXIST;
+				goto rollback;
+			}
+			child_pa = *slot & pt_output_mask(&pt->geometry);
+			if (pt_find_page(pt, child_pa, NULL) == NULL ||
+			    !xnubsd_physmem_contains(pt->inventory, child_pa,
+			    pt->geometry.translation_granule_size)) {
+				error = EFAULT;
+				goto rollback;
+			}
+			table = pt_table_address(pt->inventory,
+			    pt->geometry.translation_granule_size, child_pa);
+			if (table == NULL) {
+				error = ENXIO;
+				goto rollback;
+			}
+		}
+	}
+
+	i = pt_index(pt, va, target_level);
+	if ((table[i] & 1) != 0) {
+		error = EEXIST;
+		goto rollback;
+	}
+	table[i] = leaf_descriptor;
+	while (count != 0) {
+		struct xnubsd_arm64_pt_page *page;
+
+		page = new_pages[--count];
+		page->next = pt->pages;
+		pt->pages = page;
+	}
+	mapping->next = pt->mappings;
+	pt->mappings = mapping;
+	return (0);
+
+rollback:
+	while (count != 0) {
+		struct xnubsd_arm64_pt_page *page;
+
+		count--;
+		slot = new_slots[count];
+		*slot = 0;
+		page = new_pages[count];
+		if (pt_page_release(pt, page) != 0) {
+			page->next = pt->pages;
+			pt->pages = page;
+		}
+	}
+	free(mapping, M_XNUBSD_PMAP);
+	return (error);
+}
+
 
 
 int
