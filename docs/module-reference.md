@@ -26,11 +26,12 @@ The provider owns the lifecycle of its internal components:
 | `xnubsd_caps.c` | Host page size, CPU count, physical-memory snapshot | Snapshot only; no hotplug tracking or reservation |
 | `xnubsd_pauth.c` | PAC capability status | Reports UNKNOWN; no privileged probe |
 | `xnubsd_pauth_domain.c` | Five-key inert PAC-domain storage | Does not install keys in hardware |
+| `xnubsd_memory.c` | Bounded physical arena extents, generation-tagged handles, rollback, references | Preliminary source implementation; no FreeBSD build or runtime validation; no XNU pmap transport |
 
 The provider offers a size-checked capability query, monotonic time via
 `nanouptime()`, kernel CSPRNG bytes bounded to 1 MiB per request, bounded
 diagnostic logging (1024 bytes), and a cooperating-consumer reference count
-that blocks unload while nonzero.
+that blocks unload while nonzero. The memory component allocates bounded physical runs with the pinned FreeBSD no-object contiguous allocator, publishes handles only after full success, and limits release to inactive RESERVED arenas.
 
 Host page size is reported from the running FreeBSD kernel. The inventory
 identifies 4 KiB and 16 KiB configurations as supported project targets;
