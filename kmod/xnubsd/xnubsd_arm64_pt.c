@@ -56,9 +56,10 @@ pt_output_mask(const struct xnubsd_arm64_pmap_geometry *geometry)
 }
 
 /*
- * Direct-map validation is done at host-page intervals. A physical range
- * lying between dmap_phys_base and dmap_phys_max is not necessarily mapped:
- * the ARM64 direct map can contain holes.
+ * Direct-map validation covers the full ownership unit (max(host page,
+ * translation granule)) at host-page intervals. A physical range lying
+ * between dmap_phys_base and dmap_phys_max is not necessarily mapped: the
+ * ARM64 direct map can contain holes.
  */
 static void *
 pt_table_address(struct xnubsd_physmem *inventory, uint32_t granule,
@@ -117,8 +118,8 @@ pt_page_release(struct xnubsd_arm64_pt *pt,
 {
 	void *address;
 
-	address = pt_table_address(pt->inventory, pt->geometry.translation_granule_size,
-	    page->physical_address);
+	address = pt_table_address(pt->inventory,
+	    pt->geometry.translation_granule_size, page->physical_address);
 	if (address != NULL)
 		explicit_bzero(address, pt->geometry.translation_granule_size);
 	(void)xnubsd_physmem_pt_page_free(pt->inventory,
@@ -214,8 +215,8 @@ xnubsd_arm64_pt_map_page(struct xnubsd_arm64_pt *pt, uint64_t va,
 	bzero(new_pages, sizeof(new_pages));
 	bzero(new_slots, sizeof(new_slots));
 	count = 0;
-	table = pt_table_address(pt->inventory, pt->geometry.translation_granule_size,
-	    pt->root_pa);
+	table = pt_table_address(pt->inventory,
+	    pt->geometry.translation_granule_size, pt->root_pa);
 	if (table == NULL)
 		return (ENXIO);
 
@@ -253,8 +254,8 @@ xnubsd_arm64_pt_map_page(struct xnubsd_arm64_pt *pt, uint64_t va,
 				error = EFAULT;
 				goto rollback;
 			}
-			table = pt_table_address(pt->inventory, pt->geometry.translation_granule_size,
-			    child_pa);
+			table = pt_table_address(pt->inventory,
+			    pt->geometry.translation_granule_size, child_pa);
 			if (table == NULL) {
 				error = ENXIO;
 				goto rollback;
