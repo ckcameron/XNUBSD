@@ -1,10 +1,10 @@
 /*
  * PAC capability inventory, linked into xnubsd_fki.ko.
  *
- * This deliberately reports UNKNOWN. A production probe must integrate
- * with FreeBSD's per-CPU feature framework and establish OS enablement on
- * every CPU admitted to an XNU execution domain. A KLD must not casually
- * read privileged ID_AA64* or SCTLR_EL1 registers.
+ * This deliberately reports UNKNOWN. A production probe must integrate with
+ * FreeBSD's per-CPU feature framework and establish OS enablement on every
+ * CPU admitted to an XNU execution domain. Do not casually read privileged
+ * ID_AA64* or SCTLR_EL1 registers from a loadable module.
  */
 #include <sys/param.h>
 #include <sys/kernel.h>
