@@ -786,12 +786,13 @@ pt_coalesce_block(struct xnubsd_arm64_pt *pt, uint64_t va)
 	parent_level = child_level - 1;
 	count = pt->layout.entries_per_table;
 	if (count == 0 || first->length_bytes == 0 ||
-	    first->virtual_address % (first->length_bytes * count) != 0)
+	    first->length_bytes > UINT64_MAX / count)
 		return (EINVAL);
 	child_size = first->length_bytes;
 	block_size = child_size * count;
-	if (block_size / count != child_size)
-		return (EOVERFLOW);
+	if (first->virtual_address % block_size != 0 ||
+	    first->virtual_address > UINT64_MAX - (block_size - 1))
+		return (EINVAL);
 	physical_base = first->physical_address;
 	if ((physical_base & (block_size - 1)) != 0)
 		return (EINVAL);
