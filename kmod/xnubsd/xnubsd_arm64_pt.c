@@ -356,7 +356,9 @@ xnubsd_arm64_pt_map_page(struct xnubsd_arm64_pt *pt, uint64_t va,
 			free(mapping, M_XNUBSD_PMAP);
 			return (EEXIST);
 		}
-		if (existing->physical_address != output_pa)
+		if (output_pa >= existing->physical_address + existing->length_bytes ||
+		    existing->physical_address >= output_pa +
+		    (UINT64_C(1) << pt->layout.page_shift))
 			continue;
 		if (((protection & XNUBSD_PMAP_PROT_EXEC) != 0 &&
 		    (existing->protection & XNUBSD_PMAP_PROT_WRITE) != 0) ||
