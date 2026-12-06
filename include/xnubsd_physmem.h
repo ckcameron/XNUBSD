@@ -21,7 +21,7 @@ struct xnubsd_physmem_range {
 	uint64_t length_bytes;
 	uint64_t arena_offset;
 	uint64_t host_page_count;
-	uint8_t *allocation_map;
+	uint32_t *allocation_granules;
 };
 
 /*
