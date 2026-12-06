@@ -120,6 +120,16 @@ need docs/xnubsd-memory-fki-contract.md 'Unmap must remove the translation'
 need docs/xnubsd-memory-fki-contract.md 'No memory mapping capability is advertised'
 need docs/implementation-status.md 'Memory FKI contract'
 
+
+# Translation maintenance is a design contract, not an activated implementation.
+need docs/arm64-translation-maintenance.md 'Break-before-make'
+need docs/arm64-translation-maintenance.md 'SMP shootdown protocol'
+need docs/arm64-translation-maintenance.md 'ASID allocation and rollover'
+need docs/arm64-translation-maintenance.md 'Timeout is not success'
+need docs/arm64-translation-maintenance.md 'must remain inactive'
+need docs/implementation-status.md 'live BBM transaction'
+need docs/validation-matrix.md 'ARM64 BBM, shootdown, and ASID design'
+
 # The build must expose only the two intended KLDs.
 need kmod/Makefile 'SUBDIR+=	xnubsd_fki'
 if grep -Eq 'SUBDIR.*xnubsd_(caps|pauth|pauth_domain)' "$root/kmod/Makefile"; then
