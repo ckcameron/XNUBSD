@@ -42,6 +42,8 @@ struct xnubsd_arm64_pt_mapping {
 	uint32_t protection;
 	uint32_t memory_attribute;
 	uint32_t shareability;
+	uint32_t level;
+	uint64_t length_bytes;
 };
 
 struct xnubsd_arm64_pt {
@@ -249,7 +251,8 @@ pt_find_page(struct xnubsd_arm64_pt *pt, uint64_t pa,
  * descriptor must not redirect the walker into unrelated arena contents.
  */
 static int
-pt_leaf_slot(struct xnubsd_arm64_pt *pt, uint64_t va, uint64_t **leaf,
+pt_mapping_slot(struct xnubsd_arm64_pt *pt, uint64_t va, uint32_t target_level,
+    uint64_t **leaf,
     uint64_t *parent_slots[3],
     struct xnubsd_arm64_pt_page *children[3])
 {
@@ -257,14 +260,15 @@ pt_leaf_slot(struct xnubsd_arm64_pt *pt, uint64_t va, uint64_t **leaf,
 	uint64_t child_pa, *table, *slot;
 	uint32_t level, index;
 
-	if (!pt_va_canonical(&pt->geometry, va) ||
+	if (target_level < pt->layout.start_level || target_level > 3 ||
+	    !pt_va_canonical(&pt->geometry, va) ||
 	    (va & ((UINT64_C(1) << pt->layout.page_shift) - 1)) != 0)
 		return (EINVAL);
 	table = pt_table_address(pt->inventory,
 	    pt->geometry.translation_granule_size, pt->root_pa);
 	if (table == NULL)
 		return (ENXIO);
-	for (level = pt->layout.start_level; level < 3; level++) {
+	for (level = pt->layout.start_level; level < target_level; level++) {
 		index = pt_index(pt, va, level);
 		slot = &table[index];
 		parent_slots[level - pt->layout.start_level] = &table[index];
@@ -280,10 +284,12 @@ pt_leaf_slot(struct xnubsd_arm64_pt *pt, uint64_t va, uint64_t **leaf,
 			return (ENXIO);
 		children[level - pt->layout.start_level] = page;
 	}
-	index = pt_index(pt, va, 3);
+	index = pt_index(pt, va, target_level);
 	*leaf = &table[index];
 	if (((**leaf) & 1) == 0)
 		return (ENOENT);
+	if (target_level < 3 && ((**leaf) & 2) != 0)
+		return (EFAULT);
 	return (0);
 }
 
@@ -476,7 +482,7 @@ xnubsd_arm64_pt_unmap_page(struct xnubsd_arm64_pt *pt, uint64_t va)
 		return (EINVAL);
 	bzero(parent_slots, sizeof(parent_slots));
 	bzero(children, sizeof(children));
-	error = pt_leaf_slot(pt, va, &leaf, parent_slots, children);
+	error = pt_mapping_slot(pt, va, 3, &leaf, parent_slots, children);
 	if (error != 0)
 		return (error);
 	for (link = &pt->mappings; (mapping = *link) != NULL;
