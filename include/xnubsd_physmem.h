@@ -58,7 +58,7 @@ struct xnubsd_arm64_pmap_geometry {
 int xnubsd_physmem_import(struct xnubsd_physmem *inventory,
     const struct xnubsd_fki_memory_ops *memory_ops,
     xnubsd_memory_handle_t arena);
-void xnubsd_physmem_destroy(struct xnubsd_physmem *inventory);
+int xnubsd_physmem_destroy(struct xnubsd_physmem *inventory);
 
 /* Page-table backing consumes whole FreeBSD host-page ownership units. */
 int xnubsd_physmem_pt_page_alloc(struct xnubsd_physmem *, uint32_t, uint64_t *);
