@@ -125,9 +125,12 @@ xnubsd_fki_modevent(module_t module, int event, void *arg)
 		error = xnubsd_caps_component_init();
 		if (error != 0)
 			goto fail_lock;
-		error = xnubsd_pauth_component_init();
+		error = xnubsd_memory_component_init();
 		if (error != 0)
 			goto fail_caps;
+		error = xnubsd_pauth_component_init();
+		if (error != 0)
+			goto fail_memory;
 		error = xnubsd_pauth_domain_component_init();
 		if (error != 0)
 			goto fail_pauth;
@@ -147,8 +150,23 @@ xnubsd_fki_modevent(module_t module, int event, void *arg)
 		fki_loaded = false;
 		mtx_unlock(&fki_lock);
 
+		if (xnubsd_memory_component_busy()) {
+			mtx_lock(&fki_lock);
+			fki_loaded = true;
+			mtx_unlock(&fki_lock);
+			return (EBUSY);
+		}
 		error = xnubsd_pauth_domain_component_fini();
 		if (error != 0) {
+			mtx_lock(&fki_lock);
+			fki_loaded = true;
+			mtx_unlock(&fki_lock);
+			return (error);
+		}
+		error = xnubsd_memory_component_fini();
+		if (error != 0) {
+			/* Restore the already-finalized domain component on failure. */
+			(void)xnubsd_pauth_domain_component_init();
 			mtx_lock(&fki_lock);
 			fki_loaded = true;
 			mtx_unlock(&fki_lock);
@@ -163,8 +181,11 @@ xnubsd_fki_modevent(module_t module, int event, void *arg)
 		return (EOPNOTSUPP);
 	}
 
+	/* Domain initialization failed after the PAC component was ready. */
 fail_pauth:
 	xnubsd_pauth_component_fini();
+fail_memory:
+	(void)xnubsd_memory_component_fini();
 fail_caps:
 	xnubsd_caps_component_fini();
 fail_lock:
