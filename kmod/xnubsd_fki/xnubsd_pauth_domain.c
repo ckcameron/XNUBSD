@@ -1,10 +1,10 @@
 /*
  * Inert XNU PAC key-domain storage, linked into xnubsd_fki.ko.
  *
- * Five architecturally distinct key pairs are stored: APIA, APIB, APDA,
- * APDB, and APGA. This component does not install keys into CPU registers.
- * A later reviewed world-switch implementation must save host keys, install
- * XNU keys, cover exceptions/preemption, and restore host keys on every exit.
+ * Five architectural key pairs are stored: APIA, APIB, APDA, APDB, APGA.
+ * This component does not install keys into CPU registers. A later reviewed
+ * world switch must save host keys, install XNU keys, cover exceptions and
+ * preemption, and restore host keys on every exit.
  */
 #include <sys/param.h>
 #include <sys/kernel.h>
