@@ -63,18 +63,24 @@ pt_output_mask(const struct xnubsd_arm64_pmap_geometry *geometry)
 static void *
 pt_table_address(struct xnubsd_physmem *inventory, uint64_t pa)
 {
-	uint64_t offset;
-	uint32_t granule;
+	uint64_t offset, mapping_bytes;
 
-	granule = inventory->host_page_size;
-	if (pa % XNUBSD_ARM64_GRANULE_4K != 0)
+	mapping_bytes = MAX((uint64_t)inventory->host_page_size,
+	    (uint64_t)XNUBSD_ARM64_GRANULE_4K);
+	if (pa % XNUBSD_ARM64_GRANULE_4K != 0 ||
+	    pa > UINT64_MAX - mapping_bytes)
 		return (NULL);
-	for (offset = 0; offset < inventory->host_page_size;
-	    offset += granule) {
+	mapping_bytes = MAX(mapping_bytes,
+	    (uint64_t)inventory->host_page_size);
+	/* A 16 KiB XNU table may span four 4 KiB FreeBSD pages. */
+	mapping_bytes = MAX(mapping_bytes,
+	    (uint64_t)XNUBSD_ARM64_GRANULE_16K);
+	for (offset = 0; offset < mapping_bytes;
+	    offset += inventory->host_page_size) {
 		if (!PHYS_IN_DMAP(pa + offset))
 			return (NULL);
 	}
-	if (!PHYS_IN_DMAP(pa + inventory->host_page_size - 1))
+	if (!PHYS_IN_DMAP(pa + mapping_bytes - 1))
 		return (NULL);
 	return (PHYS_TO_DMAP(pa));
 }
@@ -194,7 +200,8 @@ xnubsd_arm64_pt_map_page(struct xnubsd_arm64_pt *pt, uint64_t va,
     uint32_t shareability)
 {
 	struct xnubsd_arm64_pt_page *new_pages[3];
-	uint64_t new_pas[3], descriptor, child_pa, *table, *slot;
+	uint64_t leaf_descriptor, descriptor, child_pa, *table, *slot;
+	uint64_t *new_slots[3];
 	void *child_address;
 	uint32_t indices[3], level, count, i;
 	int error;
@@ -204,12 +211,12 @@ xnubsd_arm64_pt_map_page(struct xnubsd_arm64_pt *pt, uint64_t va,
 		return (EINVAL);
 	error = xnubsd_arm64_pmap_leaf_descriptor(pt->inventory,
 	    &pt->geometry, 3, output_pa, protection, memory_attribute,
-	    shareability, &descriptor);
+	    shareability, &leaf_descriptor);
 	if (error != 0)
 		return (error);
 
 	bzero(new_pages, sizeof(new_pages));
-	bzero(new_pas, sizeof(new_pas));
+	bzero(new_slots, sizeof(new_slots));
 	count = 0;
 	table = pt_table_address(pt->inventory, pt->root_pa);
 	if (table == NULL)
@@ -235,7 +242,7 @@ xnubsd_arm64_pt_map_page(struct xnubsd_arm64_pt *pt, uint64_t va,
 			}
 			*slot = descriptor;
 			new_pages[count] = page;
-			new_pas[count] = (uint64_t)(uintptr_t)slot;
+			new_slots[count] = slot;
 			count++;
 			table = child_address;
 		} else {
@@ -262,7 +269,7 @@ xnubsd_arm64_pt_map_page(struct xnubsd_arm64_pt *pt, uint64_t va,
 		error = EEXIST;
 		goto rollback;
 	}
-	table[i] = descriptor;
+	table[i] = leaf_descriptor;
 	while (count != 0) {
 		struct xnubsd_arm64_pt_page *page;
 
@@ -277,7 +284,7 @@ rollback:
 		struct xnubsd_arm64_pt_page *page;
 
 		count--;
-		slot = (uint64_t *)(uintptr_t)new_pas[count];
+		slot = new_slots[count];
 		*slot = 0;
 		page = new_pages[count];
 		pt_page_release(pt, page);
