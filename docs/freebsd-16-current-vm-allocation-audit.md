@@ -69,7 +69,7 @@ This source audit does not yet establish:
 - That the proposed calls compile and link in an out-of-tree module against the exact 16-CURRENT kernel build tree.
 - That 256 MiB is a practical extent size on supported hardware or under memory fragmentation.
 - That the chosen memory attribute is correct for the eventual XNU pmap mapping and any DMA/device use.
-- That page descriptor iteration and physical extent enumeration are safe in the final provider implementation.
+- That external KLD code can rely on the same page-descriptor array iteration pattern; the allocator implementation itself uses pointer iteration across the returned run, but KLD ABI/linkage remains untested.
 - That module unload, concurrent reserve/release, and partial rollback are correct.
 - That either 4 KiB or 16 KiB ARM64 host configuration has been built or boot-tested.
 
