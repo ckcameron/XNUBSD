@@ -734,7 +734,7 @@ xnubsd_arm64_pt_protect_page(struct xnubsd_arm64_pt *pt, uint64_t va,
 		return (EINVAL);
 	bzero(parent_slots, sizeof(parent_slots));
 	bzero(children, sizeof(children));
-	error = pt_leaf_slot(pt, va, &leaf, parent_slots, children);
+	error = pt_mapping_slot(pt, va, 3, &leaf, parent_slots, children);
 	if (error != 0)
 		return (error);
 	for (mapping = pt->mappings; mapping != NULL; mapping = mapping->next) {
@@ -782,7 +782,7 @@ xnubsd_arm64_pt_protect_block(struct xnubsd_arm64_pt *pt, uint64_t va,
 		return (ENOENT);
 	bzero(parent_slots, sizeof(parent_slots));
 	bzero(children, sizeof(children));
-	error = pt_leaf_slot(pt, va, &leaf, parent_slots, children);
+	error = pt_mapping_slot(pt, va, mapping->level, &leaf, parent_slots, children);
 	if (error != 0)
 		return (error);
 	for (mapping = pt->mappings; mapping != NULL; mapping = mapping->next) {
