@@ -55,6 +55,7 @@ xnubsd_physmem_import(struct xnubsd_physmem *inventory,
 	struct xnubsd_memory_extent extent;
 	uint64_t total, end_i, end_j;
 	uint32_t i, j;
+	uint64_t bitmap_bytes;
 	int error;
 
 	if (inventory == NULL || memory_ops == NULL || arena == 0)
@@ -160,6 +161,26 @@ xnubsd_physmem_import(struct xnubsd_physmem *inventory,
 		}
 	}
 
+	for (i = 0; i < inventory->range_count; i++) {
+		inventory->ranges[i].host_page_count =
+		    inventory->ranges[i].length_bytes / inventory->host_page_size;
+		if (inventory->ranges[i].host_page_count > UINT64_MAX - 7) {
+			error = EOVERFLOW;
+			goto fail;
+		}
+		bitmap_bytes = (inventory->ranges[i].host_page_count + 7) / 8;
+		if (bitmap_bytes > SIZE_MAX) {
+			error = EOVERFLOW;
+			goto fail;
+		}
+		inventory->ranges[i].allocation_map = malloc((size_t)bitmap_bytes,
+		    M_XNUBSD_PHYSMEM, M_WAITOK | M_ZERO);
+		if (inventory->ranges[i].allocation_map == NULL) {
+			error = ENOMEM;
+			goto fail;
+		}
+	}
+
 	return (0);
 
 fail:
@@ -173,6 +194,18 @@ xnubsd_physmem_destroy(struct xnubsd_physmem *inventory)
 	if (inventory == NULL)
 		return;
 	if (inventory->ranges != NULL) {
+		uint32_t i;
+
+		for (i = 0; i < inventory->range_count; i++) {
+			if (inventory->ranges[i].allocation_map != NULL) {
+				uint64_t bytes =
+				    (inventory->ranges[i].host_page_count + 7) / 8;
+				explicit_bzero(inventory->ranges[i].allocation_map,
+				    (size_t)bytes);
+				free(inventory->ranges[i].allocation_map,
+				    M_XNUBSD_PHYSMEM);
+			}
+		}
 		explicit_bzero(inventory->ranges,
 		    (size_t)inventory->range_count * sizeof(*inventory->ranges));
 		free(inventory->ranges, M_XNUBSD_PHYSMEM);
@@ -181,6 +214,120 @@ xnubsd_physmem_destroy(struct xnubsd_physmem *inventory)
 	    inventory->memory_ops->drop != NULL)
 		inventory->memory_ops->drop(inventory->arena);
 	bzero(inventory, sizeof(*inventory));
+}
+
+
+static bool
+physmem_bit_test(const uint8_t *map, uint64_t bit)
+{
+	return ((map[bit / 8] & (uint8_t)(1u << (bit % 8))) != 0);
+}
+
+static void
+physmem_bit_set(uint8_t *map, uint64_t bit)
+{
+	map[bit / 8] |= (uint8_t)(1u << (bit % 8));
+}
+
+static void
+physmem_bit_clear(uint8_t *map, uint64_t bit)
+{
+	map[bit / 8] &= (uint8_t)~(1u << (bit % 8));
+}
+
+static bool
+physmem_granule_valid(const struct xnubsd_physmem *inventory,
+    uint32_t granule, uint64_t *host_pages)
+{
+	if (inventory == NULL || inventory->ranges == NULL ||
+	    (granule != XNUBSD_ARM64_GRANULE_4K &&
+	    granule != XNUBSD_ARM64_GRANULE_16K))
+		return (false);
+	if (granule >= inventory->host_page_size) {
+		if (granule % inventory->host_page_size != 0)
+			return (false);
+		*host_pages = granule / inventory->host_page_size;
+	} else {
+		if (inventory->host_page_size % granule != 0)
+			return (false);
+		*host_pages = 1;
+	}
+	return (true);
+}
+
+int
+xnubsd_physmem_pt_page_alloc(struct xnubsd_physmem *inventory,
+    uint32_t granule, uint64_t *physical_address)
+{
+	uint64_t host_pages, i, j, pa;
+	uint32_t r;
+
+	if (physical_address == NULL)
+		return (EINVAL);
+	*physical_address = 0;
+	if (!physmem_granule_valid(inventory, granule, &host_pages))
+		return (EINVAL);
+	for (r = 0; r < inventory->range_count; r++) {
+		struct xnubsd_physmem_range *range = &inventory->ranges[r];
+
+		if (range->host_page_count < host_pages)
+			continue;
+		for (i = 0; i <= range->host_page_count - host_pages; i++) {
+			pa = range->physical_address +
+			    i * inventory->host_page_size;
+			if ((pa & (granule - 1)) != 0)
+				continue;
+			for (j = 0; j < host_pages; j++) {
+				if (physmem_bit_test(range->allocation_map, i + j))
+					break;
+			}
+			if (j != host_pages)
+				continue;
+			for (j = 0; j < host_pages; j++)
+				physmem_bit_set(range->allocation_map, i + j);
+			inventory->page_table_pages_allocated++;
+			*physical_address = pa;
+			return (0);
+		}
+	}
+	return (ENOMEM);
+}
+
+int
+xnubsd_physmem_pt_page_free(struct xnubsd_physmem *inventory,
+    uint32_t granule, uint64_t physical_address)
+{
+	uint64_t host_pages, offset, first, j;
+	uint32_t r;
+
+	if (!physmem_granule_valid(inventory, granule, &host_pages) ||
+	    physical_address == 0 || (physical_address & (granule - 1)) != 0)
+		return (EINVAL);
+	for (r = 0; r < inventory->range_count; r++) {
+		struct xnubsd_physmem_range *range = &inventory->ranges[r];
+
+		if (physical_address < range->physical_address ||
+		    physical_address - range->physical_address >= range->length_bytes)
+			continue;
+		offset = physical_address - range->physical_address;
+		if (offset % inventory->host_page_size != 0)
+			return (EINVAL);
+		first = offset / inventory->host_page_size;
+		if (first > range->host_page_count ||
+		    host_pages > range->host_page_count - first)
+			return (EINVAL);
+		for (j = 0; j < host_pages; j++) {
+			if (!physmem_bit_test(range->allocation_map, first + j))
+				return (EINVAL);
+		}
+		if (inventory->page_table_pages_allocated == 0)
+			return (EINVAL);
+		for (j = 0; j < host_pages; j++)
+			physmem_bit_clear(range->allocation_map, first + j);
+		inventory->page_table_pages_allocated--;
+		return (0);
+	}
+	return (ENOENT);
 }
 
 bool
