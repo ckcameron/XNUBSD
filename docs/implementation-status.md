@@ -1,16 +1,15 @@
 # Implementation status
 
-This repository contains the initial KLD source tree and the first host-neutral
-physical-memory arena interface. This is a source-level milestone, not a claim
-of a successful FreeBSD build.
+This repository contains an early KLD prototype and host-neutral interface designs.
+The target is functional parity with xnulinux, adapted to FreeBSD 16-CURRENT/ARM64.
+This is a source-level milestone, not a claim of a successful FreeBSD build.
+See [xnulinux-parity.md](xnulinux-parity.md) for the workstream ledger.
 
 | Component | State |
 |---|---|
-| `xnubsd.ko` | ARM64-only bootstrap module |
-| `xnubsd_caps.ko` | Load-time host capability snapshot |
-| `xnubsd_fki.ko` | Limited in-kernel FKI service provider |
-| `xnubsd_pauth.ko` | Explicit UNKNOWN PAC status; no privileged probe |
-| `xnubsd_pauth_domain.ko` | Five-key inert storage and zeroization |
+| `xnubsd.ko` | ARM64-only bootstrap module; intended XNU runtime boundary |
+| `xnubsd_fki.ko` | Limited in-kernel FKI service provider; intended FreeBSD host-services boundary |
+| Other existing prototype KLDs | Transitional scaffolding; planned consolidation into the two-module architecture |
 | Memory ABI | v0.1 host-neutral request, handle, info, and extent declarations |
 | Memory provider | Not implemented; no physical pages are allocated or reserved |
 | XNU execution | Not implemented |
@@ -33,12 +32,14 @@ unimplemented.
 
 ## Known engineering caveats
 
-The KLD code has not been compiled against a specific FreeBSD branch. API
-names, include paths, module dependencies, sysctl macros, and loader behavior
-must be checked against the actual target source tree. The VM allocator API
+The KLD code has not been compiled against the FreeBSD 16-CURRENT source tree.
+API names, include paths, module dependencies, sysctl macros, VM allocator
+semantics, 4 KiB/16 KiB page configurations, and loader behavior must be checked
+against the exact pinned target revision. The VM allocator API
 and release semantics must be verified against the exact FreeBSD revision
 before implementation.
 
-No XNU code is included in this import. The project still needs a
-source-level comparison with xnulinux to define the shared XNU patch layer and
-a clean, license-preserving FreeBSD host implementation.
+No XNU code is included in this prototype. The project now tracks reference
+capabilities in [xnulinux-parity.md](xnulinux-parity.md). The XNU machine layer,
+loader, world switch, device bridges, tooling, and integration tests remain to
+be ported or independently implemented with license boundaries preserved.
