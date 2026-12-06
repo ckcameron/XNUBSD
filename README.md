@@ -35,11 +35,7 @@ forwarding, CPU entry/exit assembly, PAC key switching, or device bridge.
 
 ## Documentation
 
-- [Architecture and safety boundaries](docs/architecture.md)
 - [Module reference](docs/module-reference.md)
-- [FKI v0.2](docs/fki-v0.2.md)
-- [Pointer authentication](docs/pointer-authentication.md)
-- [Implementation roadmap](docs/roadmap.md)
 - [Validation matrix](docs/validation-matrix.md)
 - [Contributing](CONTRIBUTING.md)
 - [Security policy](SECURITY.md)
