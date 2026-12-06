@@ -125,12 +125,18 @@ provider is required.
 ## FreeBSD VM integration
 
 Allocator signatures, allocation flags, wiring semantics, and matching release
-operations must be verified against the exact pinned FreeBSD 16-CURRENT source
-revision. Do not edit `vm_page` internals or VM queues. Do not assume that a
-release primitive valid for one allocation path is valid for another.
+operations have been audited against the pinned source snapshot documented in
+[freebsd-16-current-vm-allocation-audit.md](freebsd-16-current-vm-allocation-audit.md).
+At that snapshot, `vm_page_alloc_noobj_contig()` is the leading candidate for
+bounded physical extents: it returns unmanaged pages, supports wired and
+zeroed allocation, and has a matching unmanaged-page unwire path through
+`vm_page_unwire()`. This is a source-level finding, not a KLD build result.
 
-No allocator calls are committed in this milestone: the repository has not
-yet been compiled against the pinned FreeBSD/ARM64 source tree.
+Do not edit `vm_page` internals or VM queues. Do not use an assumed generic
+free routine. The exact target checkout must be re-audited, and symbol export,
+out-of-tree module linkability, page-descriptor iteration, allocation
+rollback, and 4 KiB/16 KiB boot behavior remain open gates. No allocator calls
+are committed in this milestone.
 
 ## Implementation sequence
 
@@ -150,5 +156,6 @@ yet been compiled against the pinned FreeBSD/ARM64 source tree.
 
 ## Current status
 
-ABI and design specification only. No physical pages are allocated, reserved,
+ABI and design specification only. A pinned FreeBSD source audit now narrows
+the candidate allocation/release pair; the provider remains unimplemented. No physical pages are allocated, reserved,
 wired, mapped, or transferred by this change.
