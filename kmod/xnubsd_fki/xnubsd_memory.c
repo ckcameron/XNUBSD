@@ -173,8 +173,14 @@ xnubsd_memory_reserve(const struct xnubsd_memory_request *request,
 		return (E2BIG);
 
 	arena = malloc(sizeof(*arena), M_XNUBSD_MEMORY, M_WAITOK | M_ZERO);
+	if (arena == NULL)
+		return (ENOMEM);
 	arena->runs = mallocarray((size_t)extent_count64,
 	    sizeof(*arena->runs), M_XNUBSD_MEMORY, M_WAITOK | M_ZERO);
+	if (arena->runs == NULL) {
+		free(arena, M_XNUBSD_MEMORY);
+		return (ENOMEM);
+	}
 	arena->extent_count = (u_int)extent_count64;
 	arena->requested_bytes = request->requested_bytes;
 	arena->flags = request->flags;
