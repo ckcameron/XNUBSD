@@ -11,7 +11,7 @@ See [xnulinux-parity.md](xnulinux-parity.md) for the feature-parity ledger.
 | Component | State |
 |---|---|
 | `xnubsd.ko` | ARM64-only bootstrap module; intended XNU runtime boundary |
-| `xnubsd_fki.ko` | FKI provider with internal capability, PAC-status, and PAC-domain components |
+| `xnubsd_fki.ko` | FKI provider with internal capability, PAC-status, and PAC-domain components; not yet FKI v5 compatible |
 | Memory ABI | v0.2 host-neutral request, handle, info, extent, and independent host/XNU geometry declarations |
 | Memory provider | Not implemented; no physical pages are allocated or reserved |
 | XNU execution | Not implemented |
@@ -29,7 +29,10 @@ components if a later initialization step fails. Unload is refused while
 cooperating FKI consumers or PAC domains remain.
 
 The FKI host capability ABI no longer defines a fixed 4 KiB page-size
-constant. Host page size is reported at runtime. The inventory identifies
+constant. The reference FKI v5 surface has now been inventoried in
+[xnulinux-fki-v5.md](xnulinux-fki-v5.md): 83 public functions grouped by
+execution, memory, CPU/SMP, faults, files, hostcalls, network, and channels.
+The current implementation covers only a small subset. Host page size is reported at runtime. The inventory identifies
 4 KiB and 16 KiB as project target configurations; this flag is not a
 validation result.
 
