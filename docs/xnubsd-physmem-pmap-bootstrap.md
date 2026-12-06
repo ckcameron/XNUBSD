@@ -193,16 +193,24 @@ and rejects inconsistent memory-attribute or shareability aliases for the
 same physical page. Calls are serialized by the caller;
 there is no internal pmap lock. The physical-memory inventory must outlive the
 hierarchy object. Allocation can sleep and must be invoked from
-a sleepable thread context. The first implementation maps individual pages;
-block mapping, unmap/protect transactions, and concurrent mutation are not
-implemented.
+a sleepable thread context. The builder now also provides inactive-only `xnubsd_arm64_pt_unmap_page()`
+and `xnubsd_arm64_pt_protect_page()` operations. Unmap clears the leaf,
+removes its metadata record, and prunes empty intermediate tables bottom-up.
+A child table is reclaimed only after its parent descriptor is cleared; if
+backing release fails, the page remains tracked as unreachable and is retried
+by destroy. Protect validates the new descriptor and rechecks physical-alias
+W^X constraints before changing the leaf. These operations need no TLBI only
+because the hierarchy is never active. The first implementation still maps
+individual pages; block mapping and concurrent mutation are not implemented.
 
 `xnubsd_arm64_pt_root_pa()` returns the physical address of the root,
 not a host or XNU virtual address. `xnubsd_arm64_pt_destroy()` frees
 all hierarchy pages only under the caller's guarantee that the root has never
 been installed in a translation register and no hardware table walk can
 reach it. The builder has no activation entry point; do not install the root
-manually.
+manually. If create returns an error with a non-NULL result, a rollback could
+not release all backing; the caller owns that partial object and must retry
+destroy rather than discard it.
 
 ### Important limits
 
@@ -233,9 +241,12 @@ implementation must resolve all of the following:
   encoded table/block/page descriptor fields and memory-attribute policy.
 - A defined MAIR layout and TCR/TTBR/SCTLR configuration.
 - Cache maintenance for page-table writes and instruction visibility.
-- ASID allocation and rollover, local invalidation, and remote shootdown.
+- ARM-required break-before-make for valid-to-valid descriptor changes,
+  DSB/TLBI/DSB/ISB sequencing, ASID allocation and rollover, local
+  invalidation, and remote shootdown.
 - Failure rollback for partially constructed tables and all intermediate
-  table pages.
+  table pages (inactive map insertion has local rollback; activation and
+  concurrent-operation rollback remain outstanding).
 - A separately reviewed transition mechanism that can safely enter and leave
   the XNU translation regime without corrupting FreeBSD execution state.
 
@@ -250,6 +261,7 @@ host-page-aware page-table backing allocation, and ARM64 descriptor policy.
 
 The code has not been compiled against FreeBSD 16-CURRENT/ARM64. The
 inventory and physical backing allocator have not been exercised against a
-live arena, and no page-table memory has been mapped or written. Descriptor encodings have
-not been checked against an ARM64 emulator or hardware. Both 4 KiB and 16 KiB
+live arena, and no page-table memory has been written by a running kernel. Descriptor
+encodings and inactive map/unmap/protect transactions have not been checked
+against an ARM64 emulator or hardware. Both 4 KiB and 16 KiB
 configurations remain unvalidated.
