@@ -48,14 +48,21 @@ xnubsd_arm64_pmap_table_descriptor(
     const struct xnubsd_arm64_pmap_geometry *geometry, uint32_t level,
     uint64_t next_table_pa, uint64_t *descriptor)
 {
+	struct xnubsd_arm64_pmap_layout layout;
 	uint32_t shift;
 	uint64_t mask;
+	int error;
 
 	if (descriptor == NULL)
 		return (EINVAL);
 	*descriptor = 0;
-	if (pmap_geometry_check(geometry) != 0 || inventory == NULL ||
-	    level > 2 || !xnubsd_physmem_contains(inventory, next_table_pa,
+	if (pmap_geometry_check(geometry) != 0 || inventory == NULL || level > 2)
+		return (EINVAL);
+	error = xnubsd_arm64_pmap_layout_compute(inventory, geometry, &layout);
+	if (error != 0)
+		return (error);
+	if (level < layout.start_level ||
+	    !xnubsd_physmem_contains(inventory, next_table_pa,
 	    geometry->translation_granule_size))
 		return (EINVAL);
 	shift = fls(geometry->translation_granule_size) - 1;
@@ -75,13 +82,15 @@ xnubsd_arm64_pmap_leaf_descriptor(
     uint64_t output_pa, uint32_t protection, uint32_t memory_attribute,
     uint32_t shareability, uint64_t *descriptor)
 {
+	struct xnubsd_arm64_pmap_layout layout;
 	uint32_t shift, attr_index, ap, index_bits;
 	uint64_t mask, address_mask, value, block_size, pa_limit;
+	int error;
 
 	if (descriptor == NULL)
 		return (EINVAL);
 	*descriptor = 0;
-	if (pmap_geometry_check(geometry) != 0 || level > 3 ||
+	if (pmap_geometry_check(geometry) != 0 || inventory == NULL || level > 3 ||
 	    (protection & ~(XNUBSD_PMAP_PROT_READ | XNUBSD_PMAP_PROT_WRITE |
 	    XNUBSD_PMAP_PROT_EXEC)) != 0 ||
 	    (protection & XNUBSD_PMAP_PROT_READ) == 0 ||
@@ -113,6 +122,11 @@ xnubsd_arm64_pmap_leaf_descriptor(
 		return (EINVAL);
 	}
 
+	error = xnubsd_arm64_pmap_layout_compute(inventory, geometry, &layout);
+	if (error != 0)
+		return (error);
+	if (level < layout.start_level)
+		return (EINVAL);
 	shift = fls(geometry->translation_granule_size) - 1;
 	index_bits = geometry->translation_granule_size ==
 	    XNUBSD_ARM64_GRANULE_4K ? 9 : 11;
