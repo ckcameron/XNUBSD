@@ -15,7 +15,9 @@ pmap implementation.
 
 `include/xnubsd_physmem.h` defines an XNU-owned inventory object. The
 implementation in `kmod/xnubsd/xnubsd_physmem.c` imports a provider arena
-using the trusted memory-ops table:
+using the trusted memory-ops table. The destination inventory must be
+zero-initialized and unused; a repeated import into a live inventory is
+rejected so its existing arena reference cannot be leaked.
 
 1. Acquire a separate reference to the arena.
 2. Query host geometry and arena metadata.
