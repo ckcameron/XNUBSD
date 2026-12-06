@@ -126,13 +126,13 @@ an explicit porting extension, not an assumed inherited feature.
 
 ## Immediate implementation sequence
 
-1. Replace the current five-KLD prototype layout with the two-module
-   `xnubsd.ko` / `xnubsd_fki.ko` boundary.
+1. Complete and validate the two-module `xnubsd.ko` / `xnubsd_fki.ko`
+   consolidation.
 2. Pin the exact FreeBSD 16-CURRENT source revision and record the ARM64
    kernel configurations used for 4 KiB and 16 KiB host pages.
-3. Expand the memory ABI to describe host and XNU page geometry independently.
-4. Port the FKI ABI and memory/CPU services from the reference contracts,
-   implementing them with FreeBSD primitives.
+3. Implement the memory provider against verified FreeBSD 16-CURRENT VM APIs.
+4. Port the FKI ABI and CPU services from the reference contracts, using
+   FreeBSD-native mechanisms.
 5. Design and test the ARM64 world switch and PAC key transition before
    entering XNU.
 6. Port the XNU machine layer as a clearly attributed, reviewable patch series.
