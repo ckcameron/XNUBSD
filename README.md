@@ -19,7 +19,7 @@ and source-import stage.
 ## Implementation status
 
 The current prototype snapshot has been assembled separately as
-[XNUBSD Bootstrap v6](sandbox:/mnt/data/xnubsd-bootstrap-v6.zip). It contains
+the Bootstrap v6 package shared separately with the project maintainer. It contains
 five experimental KLD components: bootstrap, capability inventory, FKI
 host-service subset, PAC probe/helpers, and PAC key-domain storage.
 
