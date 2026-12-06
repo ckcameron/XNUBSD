@@ -47,7 +47,11 @@ struct xnubsd_arm64_pmap_geometry {
 	uint32_t reserved[4];
 };
 
-/* Caller serializes import/destroy and holds the provider reference. */
+/*
+ * Caller zero-initializes the inventory, serializes import/destroy, and
+ * holds the provider reference until after destroy. Import rejects a
+ * non-empty inventory so a second import cannot leak an existing arena ref.
+ */
 int xnubsd_physmem_import(struct xnubsd_physmem *inventory,
     const struct xnubsd_fki_memory_ops *memory_ops,
     xnubsd_memory_handle_t arena);
