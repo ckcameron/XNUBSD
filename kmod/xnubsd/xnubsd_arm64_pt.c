@@ -628,6 +628,139 @@ rollback:
 }
 
 
+/*
+ * Mapping records are indexed by exact base VA. Blocks are naturally
+ * aligned; a page/range operation must split a containing block first.
+ */
+static struct xnubsd_arm64_pt_mapping *
+pt_find_mapping(struct xnubsd_arm64_pt *pt, uint64_t va,
+    struct xnubsd_arm64_pt_mapping ***linkp)
+{
+	struct xnubsd_arm64_pt_mapping **link, *mapping;
+
+	for (link = &pt->mappings; (mapping = *link) != NULL;
+	    link = &mapping->next) {
+		if (mapping->virtual_address == va) {
+			if (linkp != NULL)
+				*linkp = link;
+			return (mapping);
+		}
+	}
+	return (NULL);
+}
+
+/*
+ * Split one inactive L1/L2 block descriptor into a complete child table.
+ * Every child descriptor and metadata node is prepared before the parent
+ * descriptor is replaced. This transaction is valid only while the
+ * hierarchy has never been installed in a translation register.
+ */
+static int
+pt_split_block(struct xnubsd_arm64_pt *pt, uint64_t va)
+{
+	struct xnubsd_arm64_pt_mapping **old_link, *old, *mapping;
+	struct xnubsd_arm64_pt_mapping **new_mappings;
+	struct xnubsd_arm64_pt_page *page, *children[3];
+	uint64_t *parent_slots[3], *leaf, *table;
+	void *table_address;
+	uint64_t child_size, child_pa, descriptor;
+	uint32_t child_level, count, i;
+	int error;
+
+	old = pt_find_mapping(pt, va, &old_link);
+	if (old == NULL || old->level >= 3)
+		return (ENOENT);
+	child_level = old->level + 1;
+	count = pt->layout.entries_per_table;
+	if (count == 0 || old->length_bytes % count != 0)
+		return (EINVAL);
+	child_size = old->length_bytes / count;
+	bzero(parent_slots, sizeof(parent_slots));
+	bzero(children, sizeof(children));
+	error = pt_mapping_slot(pt, va, old->level, &leaf, parent_slots,
+	    children);
+	if (error != 0)
+		return (error);
+
+	new_mappings = mallocarray(count, sizeof(*new_mappings),
+	    M_XNUBSD_PMAP, M_WAITOK | M_ZERO);
+	if (new_mappings == NULL)
+		return (ENOMEM);
+	for (i = 0; i < count; i++) {
+		new_mappings[i] = malloc(sizeof(*mapping), M_XNUBSD_PMAP,
+		    M_WAITOK | M_ZERO);
+		if (new_mappings[i] == NULL) {
+			error = ENOMEM;
+			goto fail_metadata;
+		}
+	}
+	error = pt_page_allocate(pt, &page, &child_pa, &table_address);
+	if (error != 0)
+		goto fail_metadata;
+	table = table_address;
+	error = xnubsd_arm64_pmap_table_descriptor(pt->inventory,
+	    &pt->geometry, old->level, child_pa, &descriptor);
+	if (error != 0)
+		goto fail_page;
+
+	for (i = 0; i < count; i++) {
+		uint64_t child_va, child_output_pa;
+
+		child_va = old->virtual_address + (uint64_t)i * child_size;
+		child_output_pa = old->physical_address +
+		    (uint64_t)i * child_size;
+		error = xnubsd_arm64_pmap_leaf_descriptor(pt->inventory,
+		    &pt->geometry, child_level, child_output_pa,
+		    old->protection, old->memory_attribute, old->shareability,
+		    &table[i]);
+		if (error != 0)
+			goto fail_page;
+		mapping = new_mappings[i];
+		mapping->virtual_address = child_va;
+		mapping->physical_address = child_output_pa;
+		mapping->protection = old->protection;
+		mapping->memory_attribute = old->memory_attribute;
+		mapping->shareability = old->shareability;
+		mapping->level = child_level;
+		mapping->length_bytes = child_size;
+		if (i + 1 < count)
+			mapping->next = new_mappings[i + 1];
+	}
+	new_mappings[count - 1]->next = old->next;
+
+	/* Commit contains no allocation or fallible operation. */
+	*leaf = descriptor;
+	page->next = pt->pages;
+	pt->pages = page;
+	*old_link = new_mappings[0];
+	explicit_bzero(old, sizeof(*old));
+	free(old, M_XNUBSD_PMAP);
+	free(new_mappings, M_XNUBSD_PMAP);
+	return (0);
+
+fail_page:
+	if (pt_page_release(pt, page) != 0) {
+		page->next = pt->pages;
+		pt->pages = page;
+	}
+fail_metadata:
+	for (i = 0; i < count; i++) {
+		if (new_mappings[i] != NULL)
+			free(new_mappings[i], M_XNUBSD_PMAP);
+	}
+	free(new_mappings, M_XNUBSD_PMAP);
+	return (error);
+}
+
+int
+xnubsd_arm64_pt_split_block(struct xnubsd_arm64_pt *pt, uint64_t va)
+{
+	if (pt == NULL)
+		return (EINVAL);
+	return (pt_split_block(pt, va));
+}
+
+
 
 int
 xnubsd_arm64_pt_unmap_page(struct xnubsd_arm64_pt *pt, uint64_t va)
