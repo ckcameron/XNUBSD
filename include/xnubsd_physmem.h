@@ -130,6 +130,10 @@ int xnubsd_arm64_pt_unmap_block(struct xnubsd_arm64_pt *, uint64_t);
 int xnubsd_arm64_pt_split_block(struct xnubsd_arm64_pt *, uint64_t);
 /* Coalesce a complete, uniform child table into its parent block. */
 int xnubsd_arm64_pt_coalesce_block(struct xnubsd_arm64_pt *, uint64_t);
+/* Inactive range operations split boundary blocks as needed. */
+int xnubsd_arm64_pt_unmap_range(struct xnubsd_arm64_pt *, uint64_t, uint64_t);
+int xnubsd_arm64_pt_protect_range(struct xnubsd_arm64_pt *, uint64_t,
+    uint64_t, uint32_t);
 int xnubsd_arm64_pt_protect_page(struct xnubsd_arm64_pt *, uint64_t,
     uint32_t);
 int xnubsd_arm64_pt_protect_block(struct xnubsd_arm64_pt *, uint64_t,
