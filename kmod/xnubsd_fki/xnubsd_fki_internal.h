@@ -18,4 +18,8 @@ void xnubsd_pauth_component_fini(void);
 int xnubsd_pauth_domain_component_init(void);
 int xnubsd_pauth_domain_component_fini(void);
 
+int xnubsd_memory_component_init(void);
+bool xnubsd_memory_component_busy(void);
+int xnubsd_memory_component_fini(void);
+
 #endif /* _XNUBSD_FKI_INTERNAL_H_ */
