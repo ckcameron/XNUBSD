@@ -140,10 +140,10 @@ must resolve all of the following:
 - A safe way to access and initialize reserved physical pages from the
   FreeBSD-hosted XNU context without exposing a FreeBSD VA as an XNU VA. The
   new backing allocator deliberately stops before this unresolved mapping step.
-- A dedicated page-table-page allocator that tracks the host allocation
-  ownership unit when host and XNU page sizes differ.
-- ARM64 descriptor construction, including table/block/page descriptors,
-  AP, PXN/UXN, shareability, AF, nG, and memory-attribute index policy.
+- Integration of page-table backing with a general XNU physical-page allocator
+  and metadata lifecycle, beyond the current dedicated first-fit bitmap.
+- Independent architectural review and hardware/emulator validation of the
+  encoded table/block/page descriptor fields and memory-attribute policy.
 - A defined MAIR layout and TCR/TTBR/SCTLR configuration.
 - Cache maintenance for page-table writes and instruction visibility.
 - ASID allocation and rollover, local invalidation, and remote shootdown.
@@ -162,7 +162,7 @@ overlap checks, geometry restrictions, translation-table layout derivation,
 host-page-aware page-table backing allocation, and ARM64 descriptor policy.
 
 The code has not been compiled against FreeBSD 16-CURRENT/ARM64. The
-inventory has not been exercised against a live allocator, and the physical backing allocator has not been exercised against a live arena,
-and no page-table memory has been mapped or written. Descriptor encodings have
+inventory and physical backing allocator have not been exercised against a
+live arena, and no page-table memory has been mapped or written. Descriptor encodings have
 not been checked against an ARM64 emulator or hardware. Both 4 KiB and 16 KiB
 configurations remain unvalidated.
