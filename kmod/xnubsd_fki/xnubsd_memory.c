@@ -26,7 +26,8 @@
 
 #define XNUBSD_MEMORY_DEFAULT_EXTENT (UINT64_C(256) * 1024 * 1024)
 
-MALLOC_DEFINE(M_XNUBSD_MEMORY, "xnubsd_memory", "XNUBSD physical memory arenas");
+MALLOC_DEFINE(M_XNUBSD_MEMORY, "xnubsd_memory",
+    "XNUBSD physical memory arenas");
 
 struct xnubsd_memory_run {
 	vm_page_t first;
@@ -103,7 +104,10 @@ xnubsd_memory_get_geometry(struct xnubsd_memory_geometry *geometry)
 {
 	struct xnubsd_memory_geometry local;
 
-	if (geometry == NULL)
+	if (geometry == NULL ||
+	    geometry->version.major != XNUBSD_MEMORY_ABI_MAJOR ||
+	    geometry->version.minor > XNUBSD_MEMORY_ABI_MINOR ||
+	    geometry->version.struct_size < sizeof(*geometry))
 		return (EINVAL);
 	bzero(&local, sizeof(local));
 	local.version.major = XNUBSD_MEMORY_ABI_MAJOR;
@@ -230,7 +234,10 @@ xnubsd_memory_query(xnubsd_memory_handle_t handle,
 	struct xnubsd_memory_arena *arena;
 	struct xnubsd_memory_info local;
 
-	if (info == NULL || handle == 0)
+	if (info == NULL || handle == 0 ||
+	    info->version.major != XNUBSD_MEMORY_ABI_MAJOR ||
+	    info->version.minor > XNUBSD_MEMORY_ABI_MINOR ||
+	    info->version.struct_size < sizeof(*info))
 		return (EINVAL);
 	mtx_lock(&memory_lock);
 	arena = memory_find_locked(handle);
