@@ -7,6 +7,7 @@
 
 #include <sys/types.h>
 #include <xnubsd_fki.h>
+#include <xnubsd_memory_kern.h>
 
 int xnubsd_caps_component_init(void);
 void xnubsd_caps_component_fini(void);
