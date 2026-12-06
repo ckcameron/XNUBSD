@@ -16,10 +16,10 @@ See [xnulinux-parity.md](xnulinux-parity.md) for the feature-parity ledger.
 | Memory FKI contract | v0.1 host-neutral allocation and mapping request vocabulary; not exported or callable |
 | Memory provider | Preliminary source implementation in `xnubsd_fki.ko`; no FreeBSD build/runtime validation |
 | XNU physical-memory inventory | Source implementation added; explicit import only; no runtime validation |
-| ARM64 pmap geometry planner | Source implementation derives 4 KiB/16 KiB table layout; no page tables or register programming |
-| Page-table backing allocator | Source implementation allocates granule-sized PA backing while accounting in host-page units; no mapping or table initialization |
+| ARM64 pmap geometry planner | Source implementation derives 4 KiB/16 KiB table layout; no register programming |
+| Page-table backing allocator | Source implementation allocates granule-sized PA backing while accounting in host-page units |
 | ARM64 descriptor encoders | Source implementation encodes table/page/block descriptors and initial MAIR policy; no hardware validation |
-| Independent XNU pmap/TLB | Backing allocator and descriptor encoders added; table-memory access/construction, activation, and TLB implementation not started |
+| Inactive ARM64 table hierarchy | Source implementation builds root/intermediate tables and installs page descriptors through validated FreeBSD direct-map access; not compiled or executed |\n| Independent XNU pmap/TLB | Hierarchy builder is inactive-only; activation, unmap/protect, ASID, TLB shootdown, cache maintenance, and transition integration not implemented |
 | XNU execution | Not implemented |
 | Exception/interrupt forwarding | Not implemented |
 | PAC hardware key switching | Not implemented |
@@ -103,7 +103,7 @@ as the leading candidate for wired, zeroed physical extents. See
 [freebsd-16-current-vm-allocation-audit.md](freebsd-16-current-vm-allocation-audit.md).
 This is not compile/link/runtime validation.
 
-See [xnubsd-physmem-pmap-bootstrap.md](xnubsd-physmem-pmap-bootstrap.md). The bootstrap KLD now contains an explicit arena-import routine that validates and snapshots physical extents while retaining the arena reference. It is not invoked during module load, and the current bootstrap still does not reserve memory. A geometry planner validates the initial 4 KiB/16 KiB ARM64 translation configuration and derives table levels/index geometry. It rejects 52-bit PA/VA configurations pending LPA2/LVA work. It does not allocate or write page tables. The new host-page-aware backing allocator and ARM64 descriptor encoders provide the next pmap prerequisites, but still do not map or initialize table pages.
+See [xnubsd-physmem-pmap-bootstrap.md](xnubsd-physmem-pmap-bootstrap.md). The bootstrap KLD now contains an explicit arena-import routine that validates and snapshots physical extents while retaining the arena reference. It is not invoked during module load, and the current bootstrap still does not reserve memory. A geometry planner validates the initial 4 KiB/16 KiB ARM64 translation configuration and derives table levels/index geometry. It rejects 52-bit PA/VA configurations pending LPA2/LVA work. It now includes a hierarchy builder that allocates and zeroes a root table, creates intermediate tables on demand, and installs level-3 page descriptors. Table pages are accessed only through FreeBSD's ARM64 direct map after per-host-page `PHYS_IN_DMAP()` checks; the code fails closed if any part is absent. This is a host access path, not an XNU mapping. The hierarchy remains inactive and must never be installed in TTBR by this prototype.
 
 No XNU execution code is included in this prototype. The XNU machine layer, loader,
 world switch, independent pmap, device bridges, tooling, and integration
