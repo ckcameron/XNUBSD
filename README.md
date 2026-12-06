@@ -30,7 +30,8 @@ prototype; it does not yet execute XNU.
   not separate KLDs unless a concrete isolation or lifecycle requirement emerges.
 - `include` — host-neutral FKI and memory ABIs plus kernel-private interfaces.
 - `tests/check-source.sh` — portable source-contract checks.
-- `docs` — architecture, validation, and implementation notes.
+- `docs` — architecture, validation, implementation notes, and the complete
+  [xnulinux FKI v5 porting map](docs/xnulinux-fki-v5.md).
 
 ## Current implementation boundary
 
