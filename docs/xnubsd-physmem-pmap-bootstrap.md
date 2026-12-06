@@ -3,13 +3,13 @@
 ## Scope
 
 This milestone adds a bootstrap-side inventory of physical ranges already
-reserved by the FKI memory provider, plus a pure geometry planner for the
-initial ARM64 translation-table shape.
+reserved by the FKI memory provider, a geometry planner, descriptor encoders,
+and an inactive ARM64 stage-1 translation-table hierarchy builder.
 
-It does **not** allocate the arena, create page tables, map memory, program
+It does **not** allocate the arena, create an XNU virtual mapping, program
 TTBR/TCR/MAIR/SCTLR, activate an address space, or perform TLB maintenance.
-Those operations remain blocked on a reviewed execution-transition and
-pmap implementation.
+The hierarchy remains data in reserved physical memory and is not executable
+or active until a separately reviewed host/XNU transition implementation exists.
 
 ## Physical-memory inventory
 
@@ -136,14 +136,91 @@ arena, subject to PA-width and alignment checks. They do not allocate or write
 translation tables, clean data cache lines, issue barriers, program
 translation registers, or invalidate TLBs.
 
-## Still required before page-table construction
+
+## Inactive translation-table hierarchy
+
+`kmod/xnubsd/xnubsd_arm64_pt.c` now builds a real, XNU-owned ARM64
+stage-1 table hierarchy over the reserved arena.
+
+### Host access model
+
+The FreeBSD 16-CURRENT ARM64 source audit identified the direct map as the
+least invasive initial access path. `sys/arm64/include/vmparam.h`
+defines `PHYS_IN_DMAP()` as a check that includes a page-table lookup,
+not merely a test against the direct-map physical bounds; `PHYS_TO_DMAP()`
+then derives the host VA. The builder checks every host-page-sized segment
+covering the table's complete ownership unit before dereferencing the direct
+map pointer.
+
+This deliberately does not allocate a KVA window or call `pmap_kenter()`.
+It also does not treat the numerical interval between `dmap_phys_base`
+and `dmap_phys_max` as proof that a PA is mapped. If any part of a
+table allocation is absent from the direct map, creation or mapping fails
+with `ENXIO` and the just-allocated page is returned to the arena.
+No FreeBSD VA is stored in the XNU page-table metadata or emitted as an XNU
+mapping.
+
+The FreeBSD source audit covered the ARM64 `PHYS_IN_DMAP` /
+`PHYS_TO_DMAP` definitions and `pmap_kenter()` implementation
+in `freebsd/freebsd-src` `main`. `pmap_kenter()`
+is a kernel-map insertion interface with host pmap/TLB side effects; it is
+not needed for table pages already reachable through the direct map. The
+builder is intentionally tied to this ARM64 direct-map contract and fails
+closed if the build target does not expose `PMAP_HAS_DMAP`.
+
+### Hierarchy construction
+
+`xnubsd_arm64_pt_create()` allocates and zeroes the root table.
+`xnubsd_arm64_pt_map_page()` validates a canonical VA, page
+alignment, PA/protection/attribute policy, then walks the configured levels:
+
+1. Calculate the index for each level, including the reduced index width at
+   the top level.
+2. Reuse an existing table descriptor only if its target remains inside the
+   reserved arena and is directly mapped by FreeBSD.
+3. Allocate, zero, and link missing child tables using the previously added
+   host-page-aware allocator and descriptor encoder.
+4. Install a level-3 page descriptor after all intermediate tables exist.
+5. Reject duplicate leaf mappings and block/table collisions.
+
+A failed insertion removes any intermediate descriptors created by that
+insertion, zeroes the corresponding pages where directly accessible, and
+returns their backing allocations. Calls are serialized by the caller;
+there is no internal pmap lock. Allocation can sleep and must be invoked from
+a sleepable thread context. The first implementation maps individual pages;
+block mapping, unmap/protect transactions, and concurrent mutation are not
+implemented.
+
+`xnubsd_arm64_pt_root_pa()` returns the physical address of the root,
+not a host or XNU virtual address. `xnubsd_arm64_pt_destroy()` frees
+all hierarchy pages only under the caller's guarantee that the root has never
+been installed in a translation register and no hardware table walk can
+reach it. The builder has no activation entry point; do not install the root
+manually.
+
+### Important limits
+
+- The direct map is a host access mechanism, not a temporary mapping and not
+  a general solution for physical memory outside FreeBSD's direct map.
+- The code has not been compiled against the target FreeBSD tree. Exact
+  integration, include visibility, KLD symbol resolution, and style/build
+  issues remain unverified.
+- Table writes are made only while the root is inactive. No cache clean,
+  DSB/ISB ordering, instruction synchronization, TLBI, ASID allocation, or
+  remote shootdown is performed.
+- The initial geometry supports 4 KiB and 16 KiB translation granules and
+  VA/PA widths already accepted by the planner; it does not implement LPA2.
+- The root table's eventual TTBR0/TTBR1 role, TCR settings, MAIR programming,
+  kernel/user split, and XNU virtual layout still need an explicit contract.
+- No table hierarchy has been activated on hardware or an emulator.
+
+## Still required before page-table activation
 
 The inventory is not yet a page-table allocator. The next implementation
 must resolve all of the following:
 
-- A safe way to access and initialize reserved physical pages from the
-  FreeBSD-hosted XNU context without exposing a FreeBSD VA as an XNU VA. The
-  new backing allocator deliberately stops before this unresolved mapping step.
+- A fallback host-access mechanism for reserved pages not covered by the
+  ARM64 direct map. The current builder fails closed for such pages.
 - Integration of page-table backing with a general XNU physical-page allocator
   and metadata lifecycle, beyond the current dedicated first-fit bitmap.
 - Independent architectural review and hardware/emulator validation of the
