@@ -25,7 +25,7 @@ prototype; it does not yet execute XNU.
 ## Source tree
 
 - `kmod/xnubsd` — XNU runtime module boundary (currently bootstrap-only).
-- `kmod/xnubsd_fki` — FreeBSD host-service provider module, with internal capability and PAC components.
+- `kmod/xnubsd_fki` — FreeBSD host-service provider module, with internal capability, PAC, and preliminary physical-memory arena components.
 - Capabilities, memory, CPU, PAC, and device services are internal components,
   not separate KLDs unless a concrete isolation or lifecycle requirement emerges.
 - `include` — host-neutral FKI and memory ABIs plus kernel-private interfaces.
@@ -37,19 +37,22 @@ prototype; it does not yet execute XNU.
 
 The current prototype contains a bootstrap boundary, a snapshot of basic host
 properties, a small kernel-internal FKI service subset (capability query,
-monotonic time, random bytes, bounded text logging), and opaque storage for
-the five architectural PAC key pairs. These are scaffolding, not parity-level
-implementations.
+monotonic time, random bytes, bounded text logging), opaque storage for the
+five architectural PAC key pairs, and a preliminary physical-memory arena
+provider. The memory provider uses bounded wired extents, generation-tagged
+handles, rollback, and reference tracking, but has not been built or tested
+against FreeBSD. These are scaffolding, not parity-level implementations.
 
 The PAC component intentionally reports **UNKNOWN**. A generic KLD must not
 assume that reading privileged feature registers is safe or that hardware
 feature presence means FreeBSD has enabled the feature. PAC key storage does
 not install keys into registers and does not isolate XNU's key domain.
 
-Not implemented: physical-memory reservation, independent XNU pmap/TLB
-ownership, CPU entry/exit assembly, PAC key save/install/restore, exception
-and interrupt forwarding, IPI routing, XNU kernel collection loading, or
-device bridges. No XNU code is entered.
+Not implemented: independent XNU pmap/TLB ownership, CPU entry/exit assembly,
+PAC key save/install/restore, exception and interrupt forwarding, IPI routing,
+XNU kernel collection loading, or device bridges. Physical-memory reservation
+is implemented only as an unbuilt source prototype; no XNU mapping or extent
+transport exists. No XNU code is entered.
 
 ## Build and checks
 
