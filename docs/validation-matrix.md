@@ -2,8 +2,8 @@
 
 | Check | Result for imported source | What it proves |
 |---|---|---|
-| `sh tests/check-source.sh` | Must be run on the checkout | Selected source-contract strings and architecture guards are present |
-| FreeBSD/arm64 KLD build | Not run | No compile claim |
+| `sh tests/check-source.sh` | Not run for this branch | Consolidated two-KLD source-contract strings and architecture guards are present |
+| FreeBSD 16-CURRENT/arm64 KLD build (4 KiB) | Not run | No compile claim |\n| FreeBSD 16-CURRENT/arm64 KLD build (16 KiB) | Not run | No compile claim |
 | Module load/unload on FreeBSD/arm64 | Not run | No runtime claim |
 | PAC availability on hardware | Unknown / not probed | No PAC usability claim |
 | PAC key-domain switching | Not implemented | No key isolation claim |
