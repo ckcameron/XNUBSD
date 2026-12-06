@@ -108,7 +108,8 @@ pt_page_allocate(struct xnubsd_arm64_pt *pt,
 		free(page, M_XNUBSD_PMAP);
 		return (error);
 	}
-	*address = pt_table_address(pt->inventory, *pa);
+	*address = pt_table_address(pt->inventory,
+	    pt->geometry.translation_granule_size, *pa);
 	if (*address == NULL) {
 		(void)xnubsd_physmem_pt_page_free(pt->inventory,
 		    pt->geometry.translation_granule_size, *pa);
@@ -205,6 +206,104 @@ xnubsd_arm64_pt_create(struct xnubsd_physmem *inventory,
 
 fail:
 	free(pt, M_XNUBSD_PMAP);
+	return (error);
+}
+
+
+static struct xnubsd_arm64_pt_page *
+pt_find_page(struct xnubsd_arm64_pt *pt, uint64_t pa,
+    struct xnubsd_arm64_pt_page ***linkp)
+{
+	struct xnubsd_arm64_pt_page **link, *page;
+
+	for (link = &pt->pages; (page = *link) != NULL; link = &page->next) {
+		if (page->physical_address == pa) {
+			if (linkp != NULL)
+				*linkp = link;
+			return (page);
+		}
+	}
+	return (NULL);
+}
+
+/*
+ * Resolve a leaf slot only through table pages owned by this hierarchy.
+ * Merely being somewhere in the reserved arena is insufficient: a corrupted
+ * descriptor must not redirect the walker into unrelated arena contents.
+ */
+static int
+pt_leaf_slot(struct xnubsd_arm64_pt *pt, uint64_t va, uint64_t **leaf,
+    uint64_t *tables[4], uint64_t **parent_slots[3],
+    struct xnubsd_arm64_pt_page *children[3])
+{
+	struct xnubsd_arm64_pt_page *page;
+	uint64_t child_pa, *table, *slot;
+	uint32_t level, index;
+
+	if (!pt_va_canonical(&pt->geometry, va) ||
+	    (va & ((UINT64_C(1) << pt->layout.page_shift) - 1)) != 0)
+		return (EINVAL);
+	table = pt_table_address(pt->inventory,
+	    pt->geometry.translation_granule_size, pt->root_pa);
+	if (table == NULL)
+		return (ENXIO);
+	tables[0] = table;
+	for (level = pt->layout.start_level; level < 3; level++) {
+		index = pt_index(pt, va, level);
+		slot = &table[index];
+		parent_slots[level - pt->layout.start_level] = &slot;
+		if ((*slot & 3) != 3)
+			return ((*slot & 1) == 0 ? ENOENT : EFAULT);
+		child_pa = *slot & pt_output_mask(&pt->geometry);
+		page = pt_find_page(pt, child_pa, NULL);
+		if (page == NULL)
+			return (EFAULT);
+		table = pt_table_address(pt->inventory,
+		    pt->geometry.translation_granule_size, child_pa);
+		if (table == NULL)
+			return (ENXIO);
+		children[level - pt->layout.start_level] = page;
+		tables[level - pt->layout.start_level + 1] = table;
+	}
+	index = pt_index(pt, va, 3);
+	*leaf = &table[index];
+	if (((**leaf) & 1) == 0)
+		return (ENOENT);
+	return (0);
+}
+
+static bool
+pt_table_is_empty(struct xnubsd_arm64_pt *pt, uint64_t pa)
+{
+	uint64_t *table;
+	uint32_t i;
+
+	table = pt_table_address(pt->inventory,
+	    pt->geometry.translation_granule_size, pa);
+	if (table == NULL)
+		return (false);
+	for (i = 0; i < pt->layout.entries_per_table; i++) {
+		if ((table[i] & 1) != 0)
+			return (false);
+	}
+	return (true);
+}
+
+static int
+pt_release_unreachable_page(struct xnubsd_arm64_pt *pt,
+    struct xnubsd_arm64_pt_page *page)
+{
+	struct xnubsd_arm64_pt_page **link;
+	int error;
+
+	if (pt_find_page(pt, page->physical_address, &link) != page)
+		return (EFAULT);
+	*link = page->next;
+	error = pt_page_release(pt, page);
+	if (error != 0) {
+		page->next = pt->pages;
+		pt->pages = page;
+	}
 	return (error);
 }
 
@@ -346,6 +445,97 @@ rollback:
 	free(mapping, M_XNUBSD_PMAP);
 	return (error);
 }
+
+
+int
+xnubsd_arm64_pt_unmap_page(struct xnubsd_arm64_pt *pt, uint64_t va)
+{
+	struct xnubsd_arm64_pt_mapping **link, *mapping;
+	struct xnubsd_arm64_pt_page *children[3];
+	uint64_t *tables[4], **parent_slots[3], *leaf;
+	uint32_t level, slot_index;
+	int error;
+
+	if (pt == NULL)
+		return (EINVAL);
+	bzero(tables, sizeof(tables));
+	bzero(parent_slots, sizeof(parent_slots));
+	bzero(children, sizeof(children));
+	error = pt_leaf_slot(pt, va, &leaf, tables, parent_slots, children);
+	if (error != 0)
+		return (error);
+	for (link = &pt->mappings; (mapping = *link) != NULL;
+	    link = &mapping->next) {
+		if (mapping->virtual_address == va)
+			break;
+	}
+	if (mapping == NULL)
+		return (EFAULT);
+	*leaf = 0;
+	*link = mapping->next;
+	explicit_bzero(mapping, sizeof(*mapping));
+	free(mapping, M_XNUBSD_PMAP);
+
+	/*
+	 * The hierarchy is never active, so no hardware walker or TLB can
+	 * observe these edits. Remove empty child tables bottom-up. A page
+	 * whose backing cannot be released remains owned by pt->pages and is
+	 * reclaimed by a later destroy attempt.
+	 */
+	for (level = 3; level > pt->layout.start_level; level--) {
+		slot_index = level - pt->layout.start_level - 1;
+		if (!pt_table_is_empty(pt,
+		    children[slot_index]->physical_address))
+			break;
+		*parent_slots[slot_index] = NULL;
+		(void)pt_release_unreachable_page(pt, children[slot_index]);
+	}
+	return (0);
+}
+
+int
+xnubsd_arm64_pt_protect_page(struct xnubsd_arm64_pt *pt, uint64_t va,
+    uint32_t protection)
+{
+	struct xnubsd_arm64_pt_mapping *mapping, *other;
+	struct xnubsd_arm64_pt_page *children[3];
+	uint64_t *tables[4], **parent_slots[3], *leaf, descriptor;
+	int error;
+
+	if (pt == NULL)
+		return (EINVAL);
+	bzero(tables, sizeof(tables));
+	bzero(parent_slots, sizeof(parent_slots));
+	bzero(children, sizeof(children));
+	error = pt_leaf_slot(pt, va, &leaf, tables, parent_slots, children);
+	if (error != 0)
+		return (error);
+	for (mapping = pt->mappings; mapping != NULL; mapping = mapping->next) {
+		if (mapping->virtual_address == va)
+			break;
+	}
+	if (mapping == NULL)
+		return (EFAULT);
+	for (other = pt->mappings; other != NULL; other = other->next) {
+		if (other == mapping ||
+		    other->physical_address != mapping->physical_address)
+			continue;
+		if (((protection & XNUBSD_PMAP_PROT_EXEC) != 0 &&
+		    (other->protection & XNUBSD_PMAP_PROT_WRITE) != 0) ||
+		    ((protection & XNUBSD_PMAP_PROT_WRITE) != 0 &&
+		    (other->protection & XNUBSD_PMAP_PROT_EXEC) != 0))
+			return (EACCES);
+	}
+	error = xnubsd_arm64_pmap_leaf_descriptor(pt->inventory,
+	    &pt->geometry, 3, mapping->physical_address, protection,
+	    mapping->memory_attribute, mapping->shareability, &descriptor);
+	if (error != 0)
+		return (error);
+	*leaf = descriptor;
+	mapping->protection = protection;
+	return (0);
+}
+
 
 uint64_t
 xnubsd_arm64_pt_root_pa(const struct xnubsd_arm64_pt *pt)
