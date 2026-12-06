@@ -17,6 +17,7 @@
 #include <sys/mutex.h>
 
 #include <xnubsd_fki_kern.h>
+#include <xnubsd_memory_kern.h>
 #include "xnubsd_fki_internal.h"
 
 #ifndef __aarch64__
