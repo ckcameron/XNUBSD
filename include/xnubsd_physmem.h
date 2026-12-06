@@ -20,6 +20,8 @@ struct xnubsd_physmem_range {
 	uint64_t physical_address;
 	uint64_t length_bytes;
 	uint64_t arena_offset;
+	uint64_t host_page_count;
+	uint8_t *allocation_map;
 };
 
 /*
@@ -35,6 +37,7 @@ struct xnubsd_physmem {
 	uint32_t host_page_size;
 	uint32_t range_count;
 	bool arena_reference_held;
+	uint64_t page_table_pages_allocated;
 };
 
 struct xnubsd_arm64_pmap_geometry {
@@ -56,6 +59,10 @@ int xnubsd_physmem_import(struct xnubsd_physmem *inventory,
     const struct xnubsd_fki_memory_ops *memory_ops,
     xnubsd_memory_handle_t arena);
 void xnubsd_physmem_destroy(struct xnubsd_physmem *inventory);
+
+/* Page-table backing consumes whole FreeBSD host-page ownership units. */
+int xnubsd_physmem_pt_page_alloc(struct xnubsd_physmem *, uint32_t, uint64_t *);
+int xnubsd_physmem_pt_page_free(struct xnubsd_physmem *, uint32_t, uint64_t);
 
 /* True only when the complete non-empty PA interval is inside one extent. */
 bool xnubsd_physmem_contains(const struct xnubsd_physmem *inventory,
@@ -79,6 +86,22 @@ int xnubsd_arm64_pmap_layout_compute(
     const struct xnubsd_physmem *inventory,
     const struct xnubsd_arm64_pmap_geometry *geometry,
     struct xnubsd_arm64_pmap_layout *layout);
+
+#define XNUBSD_PMAP_PROT_READ  (1u << 0)
+#define XNUBSD_PMAP_PROT_WRITE (1u << 1)
+#define XNUBSD_PMAP_PROT_EXEC  (1u << 2)
+#define XNUBSD_PMAP_ATTR_NORMAL_WB 1u
+#define XNUBSD_PMAP_ATTR_NORMAL_NC 2u
+#define XNUBSD_PMAP_ATTR_DEVICE_nGnRnE 3u
+#define XNUBSD_PMAP_SH_OUTER 2u
+#define XNUBSD_PMAP_SH_INNER 3u
+#define XNUBSD_ARM64_MAIR_VALUE UINT64_C(0x44ff)
+
+int xnubsd_arm64_pmap_table_descriptor(
+    const struct xnubsd_arm64_pmap_geometry *, uint32_t, uint64_t, uint64_t *);
+int xnubsd_arm64_pmap_leaf_descriptor(
+    const struct xnubsd_arm64_pmap_geometry *, uint32_t, uint64_t,
+    uint32_t, uint32_t, uint32_t, uint64_t *);
 
 int xnubsd_arm64_pmap_geometry_validate(
     const struct xnubsd_physmem *inventory,
