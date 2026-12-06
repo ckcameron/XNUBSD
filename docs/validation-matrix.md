@@ -2,11 +2,11 @@
 
 | Check | Result for imported source | What it proves |
 |---|---|---|
-| `sh tests/check-source.sh` | Not run in a local checkout | Portable source-contract script now contains 73 positive source predicates; in-memory evaluation is tracked separately |
-| In-memory source-contract review | 73/73 passed against fetched branch contents in-memory | Presence and consistency checks only; not a C compile or execution test |
+| `sh tests/check-source.sh` | Not run in a local checkout | Portable source-contract script now contains 85 positive source predicates; script not executed in this environment |
+| In-memory source-contract review | 73/73 baseline predicates previously passed against fetched branch contents in-memory; 12 new hierarchy predicates separately checked 12/12 in-memory | Presence and consistency checks only; not a C compile or execution test |
 | Pinned FreeBSD VM allocator/release source audit | Completed against `7d5c3cf5c4aada6bf80b8f9c1416bb7036f2212f` | Candidate API and unmanaged-page release semantics documented; no module linkability or runtime claim |
 | Memory provider source implementation | Added to FKI KLD; not compiled | Bounded runs, rollback, opaque handles, references, RESERVED-only release path present in source |
-| XNU physical-memory inventory | Added to bootstrap KLD; not compiled or invoked | Explicit arena import, extent validation, overlap checks, held arena reference; no page-table mapping |
+| XNU physical-memory inventory | Added to bootstrap KLD; not compiled or invoked | Explicit arena import, extent validation, overlap checks, held arena reference |
 | ARM64 pmap geometry planner | Added to bootstrap KLD; not compiled or executed | Validates initial geometry and derives table shape only |
 | Page-table backing allocator | Added to bootstrap KLD; not compiled or exercised | Host-page ownership tags, granule-specific frees, and aligned first-fit allocation; no physical mappings |
 | ARM64 descriptor encoders | Added to bootstrap KLD; not compiled or hardware/emulator-tested | Encodes table, block, and page descriptors with initial W^X/MAIR/shareability policy |\n| ARM64 table hierarchy builder | Added to bootstrap KLD; not compiled or executed | Allocates/zeros root and intermediate tables, writes level-3 descriptors through validated direct-map pointers, rolls back partial insertion; no activation/cache/TLB work |
