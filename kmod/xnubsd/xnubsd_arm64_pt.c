@@ -342,6 +342,9 @@ xnubsd_arm64_pt_map_page(struct xnubsd_arm64_pt *pt, uint64_t va,
 	int error;
 
 	if (pt == NULL || !pt_va_canonical(&pt->geometry, va) ||
+	    va > UINT64_MAX - ((UINT64_C(1) << pt->layout.page_shift) - 1) ||
+	    !pt_va_canonical(&pt->geometry, va +
+	    (UINT64_C(1) << pt->layout.page_shift) - 1) ||
 	    (va & ((UINT64_C(1) << pt->layout.page_shift) - 1)) != 0)
 		return (EINVAL);
 	error = xnubsd_arm64_pmap_leaf_descriptor(pt->inventory,
