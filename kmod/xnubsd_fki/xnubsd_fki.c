@@ -30,6 +30,25 @@ static struct mtx fki_lock;
 static u_int fki_consumers;
 static bool fki_loaded;
 
+static const struct xnubsd_fki_memory_ops fki_memory_dispatch = {
+	.get_geometry = xnubsd_memory_get_geometry,
+	.region_alloc = xnubsd_memory_fki_region_alloc,
+	.query = xnubsd_memory_query,
+	.get_extent = xnubsd_memory_get_extent,
+	.region_free = xnubsd_memory_release
+};
+
+const struct xnubsd_fki_memory_ops *
+xnubsd_fki_memory_ops(void)
+{
+	bool loaded;
+
+	mtx_lock(&fki_lock);
+	loaded = fki_loaded;
+	mtx_unlock(&fki_lock);
+	return (loaded ? &fki_memory_dispatch : NULL);
+}
+
 int
 xnubsd_fki_acquire(void)
 {
