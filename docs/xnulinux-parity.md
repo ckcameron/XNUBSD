@@ -74,7 +74,7 @@ Status values: **Not started**, **Design**, **Prototype**, **Implemented**,
 | CPU topology and SMP | Per-CPU XNU worlds, CPU start, CPU slots and topology | Discover and cap supported CPUs; create per-CPU execution contexts; start/stop secondary XNU CPUs; maintain CPU identity across migration | Not started |
 | Scheduling and preemption | Bound host tasks, yield/preemption calls, stop protocol | Safe host scheduling integration, explicit non-sleeping upcall rules, preemption accounting, quiescence and unload protocol | Not started |
 | Interrupts and exceptions | Host fault forwarding, XNU exception delivery, pending events | FreeBSD-safe exception/vector ownership, fault classification and forwarding, interrupt masking, deferred work, and complete host recovery | Not started |
-| IPI and TLB | XNU IPI forwarding and per-world translation invalidation | Cross-CPU IPI delivery, XNU TLB shootdown semantics, ASID separation, local invalidation at world transitions, race-tested teardown | Not started |
+| IPI and TLB | XNU IPI forwarding and per-world translation invalidation | Cross-CPU IPI delivery, XNU TLB shootdown semantics, ASID separation, local invalidation at world transitions, race-tested teardown | Design (BBM, shootdown, ASID rollover and reclamation contract; no implementation) |
 | Pointer authentication | PAC capability checks, key domains, world-switch key handling, XNU PAC patch | Per-CPU PAC capability/algorithm detection; save host keys, install XNU keys, restore host keys on every exit; exception/preemption-safe transitions | Prototype |
 | Files and storage | FKI file access; XnuDisk; host-backed and image-backed storage | FKI file operations and block-device bridge sufficient for XNU root/system volumes, with bounded I/O, cancellation, synchronization, and error translation | Not started |
 | Network | XnuEthernet and host network bridge | XNU-visible Ethernet interface backed by a FreeBSD network interface, including packet ownership, offload constraints, lifecycle, and tests | Not started |
@@ -134,12 +134,17 @@ an explicit porting extension, not an assumed inherited feature.
 2. Pin the exact FreeBSD 16-CURRENT source revision and record the ARM64
    kernel configurations used for 4 KiB and 16 KiB host pages.
 3. Implement the memory provider against verified FreeBSD 16-CURRENT VM APIs.
-4. Port the FKI ABI and CPU services from the reference contracts, using
+4. Turn the ARM64 translation-maintenance contract into reviewed local TLBI,
+   cache-maintenance, and FreeBSD-native SMP shootdown primitives; add operand
+   and BBM failure tests before connecting them to the hierarchy.
+5. Implement generation-tagged ASID allocation only after shootdown and CPU
+   lifecycle protocols can prove global invalidation and safe reuse.
+6. Port the FKI ABI and CPU services from the reference contracts, using
    FreeBSD-native mechanisms.
-5. Design and test the ARM64 world switch and PAC key transition before
+7. Design and test the ARM64 world switch and PAC key transition before
    entering XNU.
-6. Port the XNU machine layer as a clearly attributed, reviewable patch series.
-7. Add boot, device, graphics, tooling, and integration workstreams until the
+8. Port the XNU machine layer as a clearly attributed, reviewable patch series.
+9. Add boot, device, graphics, tooling, and integration workstreams until the
    ledger reaches validated parity.
 
 ## Completion criterion
