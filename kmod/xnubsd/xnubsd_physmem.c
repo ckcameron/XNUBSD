@@ -216,8 +216,8 @@ xnubsd_physmem_destroy(struct xnubsd_physmem *inventory)
 	    inventory->memory_ops->drop != NULL)
 		inventory->memory_ops->drop(inventory->arena);
 	bzero(inventory, sizeof(*inventory));
+	return (0);
 }
-
 
 static bool
 physmem_bit_test(const uint8_t *map, uint64_t bit)
