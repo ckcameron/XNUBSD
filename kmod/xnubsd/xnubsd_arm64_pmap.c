@@ -143,9 +143,8 @@ xnubsd_arm64_pmap_leaf_descriptor(
 	if ((output_pa & (block_size - 1)) != 0 ||
 	    output_pa >= pa_limit || block_size > pa_limit - output_pa)
 		return (EINVAL);
-	if (inventory == NULL ||
-	    (memory_attribute != XNUBSD_PMAP_ATTR_DEVICE_nGnRnE &&
-	    !xnubsd_physmem_contains(inventory, output_pa, block_size)))
+	if (memory_attribute != XNUBSD_PMAP_ATTR_DEVICE_nGnRnE &&
+	    !xnubsd_physmem_contains(inventory, output_pa, block_size))
 		return (EACCES);
 
 	mask = pmap_output_mask(geometry);
