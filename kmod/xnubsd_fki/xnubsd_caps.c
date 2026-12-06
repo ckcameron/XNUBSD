@@ -56,7 +56,7 @@ xnubsd_caps_component_fini(void)
 void
 xnubsd_caps_fill_host_caps(struct xnubsd_fki_host_caps *caps)
 {
-	caps->page_size = PAGE_SIZE;
+	caps->host_page_size = PAGE_SIZE;
 	caps->cpu_count = mp_ncpus;
 	caps->physical_memory_bytes = (uint64_t)physmem * PAGE_SIZE;
 }
