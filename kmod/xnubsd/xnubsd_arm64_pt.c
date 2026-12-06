@@ -802,7 +802,10 @@ xnubsd_arm64_pt_protect_block(struct xnubsd_arm64_pt *pt, uint64_t va,
 		return (EFAULT);
 	for (other = pt->mappings; other != NULL; other = other->next) {
 		if (other == mapping ||
-		    other->physical_address != mapping->physical_address)
+		    mapping->physical_address >= other->physical_address +
+		    other->length_bytes ||
+		    other->physical_address >= mapping->physical_address +
+		    mapping->length_bytes)
 			continue;
 		if (((protection & XNUBSD_PMAP_PROT_EXEC) != 0 &&
 		    (other->protection & XNUBSD_PMAP_PROT_WRITE) != 0) ||
