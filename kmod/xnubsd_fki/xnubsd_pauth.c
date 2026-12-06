@@ -11,6 +11,8 @@
 #include <sys/sysctl.h>
 #include <sys/systm.h>
 
+SYSCTL_DECL(_kern_xnubsd);
+
 #include "xnubsd_fki_internal.h"
 
 static int xnubsd_pauth_status = -1;
