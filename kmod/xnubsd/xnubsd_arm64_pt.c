@@ -112,19 +112,24 @@ pt_page_allocate(struct xnubsd_arm64_pt *pt,
 	return (0);
 }
 
-static void
+static int
 pt_page_release(struct xnubsd_arm64_pt *pt,
     struct xnubsd_arm64_pt_page *page)
 {
 	void *address;
+	int error;
 
 	address = pt_table_address(pt->inventory,
 	    pt->geometry.translation_granule_size, page->physical_address);
-	if (address != NULL)
-		explicit_bzero(address, pt->geometry.translation_granule_size);
-	(void)xnubsd_physmem_pt_page_free(pt->inventory,
+	if (address == NULL)
+		return (ENXIO);
+	explicit_bzero(address, pt->geometry.translation_granule_size);
+	error = xnubsd_physmem_pt_page_free(pt->inventory,
 	    pt->geometry.translation_granule_size, page->physical_address);
+	if (error != 0)
+		return (error);
 	free(page, M_XNUBSD_PMAP);
+	return (0);
 }
 
 static bool
@@ -235,7 +240,10 @@ xnubsd_arm64_pt_map_page(struct xnubsd_arm64_pt *pt, uint64_t va,
 			    pt->inventory, &pt->geometry, level, child_pa,
 			    &descriptor);
 			if (error != 0) {
-				pt_page_release(pt, page);
+				if (pt_page_release(pt, page) != 0) {
+					page->next = pt->pages;
+					pt->pages = page;
+				}
 				goto rollback;
 			}
 			*slot = descriptor;
@@ -286,7 +294,10 @@ rollback:
 		slot = new_slots[count];
 		*slot = 0;
 		page = new_pages[count];
-		pt_page_release(pt, page);
+		if (pt_page_release(pt, page) != 0) {
+			page->next = pt->pages;
+			pt->pages = page;
+		}
 	}
 	return (error);
 }
@@ -316,9 +327,14 @@ xnubsd_arm64_pt_destroy(struct xnubsd_arm64_pt *pt)
 	 * Caller must guarantee that this root has never been installed in a
 	 * translation register and that no hardware walker can reach it.
 	 */
-	for (page = pt->pages; page != NULL; page = next) {
+	while ((page = pt->pages) != NULL) {
 		next = page->next;
-		pt_page_release(pt, page);
+		int error;
+
+		error = pt_page_release(pt, page);
+		if (error != 0)
+			return (error);
+		pt->pages = next;
 	}
 	explicit_bzero(pt, sizeof(*pt));
 	free(pt, M_XNUBSD_PMAP);
