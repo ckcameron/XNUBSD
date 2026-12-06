@@ -111,8 +111,20 @@ pt_page_allocate(struct xnubsd_arm64_pt *pt,
 	*address = pt_table_address(pt->inventory,
 	    pt->geometry.translation_granule_size, *pa);
 	if (*address == NULL) {
-		(void)xnubsd_physmem_pt_page_free(pt->inventory,
+		error = xnubsd_physmem_pt_page_free(pt->inventory,
 		    pt->geometry.translation_granule_size, *pa);
+		if (error != 0) {
+			/*
+			 * Keep ownership metadata if the allocator refuses the
+			 * rollback. The caller can retry destroy after resolving
+			 * the direct-map or allocator failure.
+			 */
+			page->physical_address = *pa;
+			page->next = pt->pages;
+			pt->pages = page;
+			*record = page;
+			return (ENXIO);
+		}
 		free(page, M_XNUBSD_PMAP);
 		*pa = 0;
 		return (ENXIO);
@@ -205,6 +217,11 @@ xnubsd_arm64_pt_create(struct xnubsd_physmem *inventory,
 	return (0);
 
 fail:
+	if (pt->pages != NULL) {
+		/* A failed rollback left backing owned by this partial object. */
+		*result = pt;
+		return (error);
+	}
 	free(pt, M_XNUBSD_PMAP);
 	return (error);
 }
