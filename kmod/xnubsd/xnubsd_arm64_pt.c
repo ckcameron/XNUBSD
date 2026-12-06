@@ -251,7 +251,7 @@ pt_leaf_slot(struct xnubsd_arm64_pt *pt, uint64_t va, uint64_t **leaf,
 	for (level = pt->layout.start_level; level < 3; level++) {
 		index = pt_index(pt, va, level);
 		slot = &table[index];
-		parent_slots[level - pt->layout.start_level] = &slot;
+		parent_slots[level - pt->layout.start_level] = &table[index];
 		if ((*slot & 3) != 3)
 			return ((*slot & 1) == 0 ? ENOENT : EFAULT);
 		child_pa = *slot & pt_output_mask(&pt->geometry);
