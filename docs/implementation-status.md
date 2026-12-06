@@ -19,7 +19,7 @@ See [xnulinux-parity.md](xnulinux-parity.md) for the feature-parity ledger.
 | ARM64 pmap geometry planner | Source implementation derives 4 KiB/16 KiB table layout; no page tables or register programming |
 | Page-table backing allocator | Source implementation allocates granule-sized PA backing while accounting in host-page units; no mapping or table initialization |
 | ARM64 descriptor encoders | Source implementation encodes table/page/block descriptors and initial MAIR policy; no hardware validation |
-| Independent XNU pmap/TLB | Architecture and contract specified; page-table construction and TLB implementation not started |
+| Independent XNU pmap/TLB | Backing allocator and descriptor encoders added; table-memory access/construction, activation, and TLB implementation not started |
 | XNU execution | Not implemented |
 | Exception/interrupt forwarding | Not implemented |
 | PAC hardware key switching | Not implemented |
