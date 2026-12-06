@@ -12,7 +12,6 @@
 
 #define XNUBSD_FKI_ABI_MAJOR 0u
 #define XNUBSD_FKI_ABI_MINOR 3u
-#define XNUBSD_FKI_MAX_CPUS 64u
 
 #define XNUBSD_FKI_CAP_LOG       (UINT64_C(1) << 0)
 #define XNUBSD_FKI_CAP_TIME      (UINT64_C(1) << 1)
