@@ -15,8 +15,8 @@ services behind FKI on the other.
 
 The host-neutral header `include/xnubsd_fki.h` no longer defines a fixed
 4 KiB page-size constant or a 4 KiB-specific capability flag. The provider
-reports the actual FreeBSD `PAGE_SIZE` at runtime in the host capability
-structure. This supports distinct 4 KiB and 16 KiB FreeBSD build targets
+reports the actual FreeBSD `PAGE_SIZE` at runtime in the `host_page_size`
+field of the host capability structure. This supports distinct 4 KiB and 16 KiB FreeBSD build targets
 without pretending either has already passed validation.
 
 The capability structure continues to report:
