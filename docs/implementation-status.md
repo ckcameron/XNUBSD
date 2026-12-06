@@ -43,10 +43,19 @@ FreeBSD host-page, XNU VM-page, and ARM64 translation-granule geometry
 independent. It specifies a logical arena made of bounded physical extents,
 initially targeting a configurable reservation of at least 8 GiB.
 
-The headers define the intended host-neutral ABI and private FreeBSD kernel
-provider calls. They are declarations only; the allocator, rollback path,
-handle registry, reference management, and XNU mapping integration remain
-unimplemented.
+The host-neutral ABI and private FreeBSD provider now have a preliminary
+implementation inside `xnubsd_fki.ko`. It allocates a logical arena as
+bounded physically contiguous runs using the pinned no-object allocator,
+publishes generation-tagged opaque handles only after all runs succeed,
+tracks references, and rolls back partial reservations. Release is limited to
+unmapped RESERVED arenas, re-zeroes pages, and drops the allocator-established
+wire references. The allocator path is nonblocking (`VM_ALLOC_NOWAIT`) because
+the pinned API does not accept `VM_ALLOC_WAITOK`.
+
+This is source implementation only. No FreeBSD KLD build has verified symbol
+export or linkability, and no runtime test has exercised allocation, rollback,
+or release. XNU pmap integration, ACTIVE-state transitions, and the foreign
+extent-enumeration transport remain unimplemented.
 
 ## Known engineering caveats
 
