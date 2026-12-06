@@ -23,6 +23,7 @@
 #include <vm/pmap.h>
 
 #include <xnubsd_memory_kern.h>
+#include "xnubsd_fki_internal.h"
 
 #define XNUBSD_MEMORY_DEFAULT_EXTENT (UINT64_C(256) * 1024 * 1024)
 
