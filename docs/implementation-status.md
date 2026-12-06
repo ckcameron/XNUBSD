@@ -87,9 +87,11 @@ and queries host memory geometry at load. It does not reserve memory or
 enter XNU. It is a trusted in-kernel API only. It requires the current
 provider's 8 GiB minimum reservation and rejects contiguous allocations
 with `EOPNOTSUPP`; the backend's bounded extents cannot satisfy the distinct
-contiguous-allocation contract. No foreign-call gate, XNU pmap, map/unmap
-implementation, TLB shootdown, high-window transaction, or active-arena
-release protocol exists. No memory-mapping capability is
+contiguous-allocation contract. An inactive XNU-owned page-table builder now
+supports page/block mappings, split/coalesce, and range unmap/protection, but
+it is not connected to the FKI call gate or an active translation regime. No
+foreign-call gate, TLB shootdown, ASID lifecycle, high-window transaction, or
+active-arena release protocol exists. No memory-mapping capability is
 advertised.
 
 ## Validation status and open gates
