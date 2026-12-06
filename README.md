@@ -2,8 +2,8 @@
 
 **An ARM64-only hosted-XNU research project for native FreeBSD/arm64.**
 
-XNUBSD now includes a host-neutral physical-memory arena interface design;
-its FreeBSD allocator provider is not yet implemented.
+XNUBSD is being developed toward functional parity with xnulinux, adapted
+for native FreeBSD/arm64 and the FreeBSD 16-CURRENT kernel environment.
 
 XNUBSD investigates hosting an ARM64 XNU kernel inside native FreeBSD without
 a hypervisor or Linuxulator. The repository now contains an initial KLD source
@@ -12,7 +12,9 @@ prototype; it does not yet execute XNU.
 ## Scope and platform constraints
 
 - AArch64/arm64 only; no amd64 target.
-- Initial design requires a 4 KiB host base page size.
+- FreeBSD 16-CURRENT/arm64 is the compatibility baseline.
+- 4 KiB and 16 KiB host base-page configurations are compatibility targets;
+  host and XNU page geometry must remain independent.
 - PAC must be available and enabled on every CPU admitted to XNU.
 - Apple Silicon M1+ and NVIDIA DGX Spark/GB10 are reference hardware classes
   from xnulinux, not proof that native FreeBSD works on every such system.
@@ -22,21 +24,21 @@ prototype; it does not yet execute XNU.
 
 ## Source tree
 
-- `kmod/xnubsd` — bootstrap KLD.
-- `kmod/xnubsd_caps` — load-time host capability snapshot.
-- `kmod/xnubsd_fki` — initial host-service subset.
-- `kmod/xnubsd_pauth` — conservative PAC status placeholder.
-- `kmod/xnubsd_pauth_domain` — inert five-key PAC domain storage.
+- `kmod/xnubsd` — XNU runtime, image loader, and world-switch module.
+- `kmod/xnubsd_fki` — FreeBSD host-service provider module.
+- Capabilities, memory, CPU, PAC, and device services are internal components,
+  not separate KLDs unless a concrete isolation or lifecycle requirement emerges.
 - `include` — host-neutral FKI and memory ABIs plus kernel-private interfaces.
 - `tests/check-source.sh` — portable source-contract checks.
 - `docs` — architecture, validation, and implementation notes.
 
 ## Current implementation boundary
 
-The KLDs provide a bootstrap boundary, a snapshot of basic host properties,
-a small kernel-internal FKI service subset (capability query, monotonic time,
-random bytes, bounded text logging), and opaque storage for the five
-architectural PAC key pairs.
+The current prototype contains a bootstrap boundary, a snapshot of basic host
+properties, a small kernel-internal FKI service subset (capability query,
+monotonic time, random bytes, bounded text logging), and opaque storage for
+the five architectural PAC key pairs. These are scaffolding, not parity-level
+implementations.
 
 The PAC module intentionally reports **UNKNOWN**. A generic KLD must not
 assume that reading privileged feature registers is safe or that hardware
@@ -105,7 +107,8 @@ project and is not endorsed by Apple or Carnegie Mellon University.
   code with FreeBSD lineage. Any imported or adapted FreeBSD-originated code
   must retain its original copyright and license notices.
 
-See [docs/third-party-notices.md](docs/third-party-notices.md) for the
+See [docs/xnulinux-parity.md](docs/xnulinux-parity.md) for the feature-parity
+ledger and [docs/third-party-notices.md](docs/third-party-notices.md) for the
 project's attribution and source-provenance policy.
 
 ## Licensing
