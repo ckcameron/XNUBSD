@@ -1,0 +1,16 @@
+name: source-contract
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  source-contract:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Run portable source-contract checks
+        run: ./tests/check-source.sh
