@@ -1,70 +1,69 @@
 # Kernel module reference
 
-This is an inventory of the prototype source, not a claim that the modules
-have been built or validated on FreeBSD/arm64.
+This documents the initial imported KLD prototype. It is not a claim that the
+modules compile or have been validated on FreeBSD/arm64.
 
-| KLD | Responsibility | Limitation |
+| KLD | Responsibility | Important limitation |
 |---|---|---|
-| xnubsd.ko | ARM64-only load/unload bootstrap | Does not load or execute XNU |
-| xnubsd_caps.ko | Snapshot page size, CPU count, physical memory | No reservation or hotplug tracking |
-| xnubsd_fki.ko | Limited FKI host services | No guest trampoline, event queue, or memory handles |
-| xnubsd_pauth.ko | PAC probe and host-context helpers | Uses FreeBSD's PAC context; no XNU key switching |
-| xnubsd_pauth_domain.ko | Opaque five-key domain storage | Does not install keys in hardware |
+| `xnubsd.ko` | ARM64-only load/unload bootstrap | Does not execute XNU |
+| `xnubsd_caps.ko` | Snapshot page size, CPU count, physical memory | No reservation or hotplug tracking |
+| `xnubsd_fki.ko` | Limited kernel-internal FKI services | No guest-callable trampoline |
+| `xnubsd_pauth.ko` | PAC status placeholder | Reports UNKNOWN; no privileged probe |
+| `xnubsd_pauth_domain.ko` | Inert five-key domain storage | Does not install keys in hardware |
 
 ## Bootstrap
 
 The bootstrap KLD registers a module event handler and emits load/unload
-diagnostics. The compile-time architecture guard intentionally rejects
-non-AArch64 builds. No foreign code is entered.
+diagnostics. Its compile-time guard rejects non-AArch64 builds. No foreign
+code is entered and no exception level or translation regime is changed.
 
 ## Capability inventory
 
-The inventory module records PAGE_SIZE, mp_ncpus, and the physical-page count
-at load time. Its 4 KiB result is a compatibility comparison, not a memory
-reservation. The values are snapshots and do not track CPU or memory hotplug.
+The inventory module captures `PAGE_SIZE`, `mp_ncpus`, and the physical
+memory count at load time. The 4 KiB result is a compatibility comparison,
+not a memory reservation. Values are snapshots and do not track hotplug.
 
 ## FKI provider
 
-The kernel-side API currently provides:
+The current provider offers:
 
 - Size-checked, zero-initialized capability query.
-- Monotonic time converted from nanouptime() to nanoseconds.
-- Kernel CSPRNG bytes with a 1 MiB request bound.
-- Bounded diagnostic logging with a 1024-byte maximum.
-- Consumer references that prevent unload while held.
+- Monotonic time from `nanouptime()`, converted to nanoseconds.
+- Kernel CSPRNG bytes, bounded to 1 MiB per request.
+- Bounded diagnostic text logging, maximum 1024 bytes.
+- A cooperating-consumer reference count that blocks unload while nonzero.
 
-This API is not itself the guest ABI. XNU must eventually call a versioned
-trampoline table, not import FreeBSD kernel symbols. There is no event queue,
-opaque memory handle, per-CPU context, or asynchronous completion protocol.
+The fixed-width host-neutral declarations are in
+`include/xnubsd_fki.h`; FreeBSD-private declarations are in
+`include/xnubsd_fki_kern.h`. This API is not the final XNU-facing ABI.
+There is no event queue, opaque memory handle, per-CPU callback, asynchronous
+completion protocol, or guest-callable trampoline.
 
-The logging routine treats input as a byte string and appends a NUL terminator;
-embedded NUL bytes truncate the rendered message. It is not binary logging.
+The reference count is a lifetime convention for cooperating kernel code,
+not a security boundary against arbitrary kernel callers. Consumers must
+also establish a KLD dependency on the provider.
 
-## PAC probe and helpers
+## PAC status
 
-The PAC module performs a load-time SMP rendezvous and records per-CPU counts
-for architectural feature fields, SCTLR enable bits, and PAC round trips.
-This is not a complete platform qualification mechanism: CPU hotplug and
-hosted-XNU CPU admission are not integrated. Verify register definitions and
-CPU feature interfaces against the exact FreeBSD branch before relying on it.
-
-The sign/auth helpers use the current FreeBSD execution context's APIA/APDA
-keys. They must not be used for XNU pointers.
+The PAC module reports status `-1` (unknown). This is intentional. A proper
+probe must use the target FreeBSD branch's CPU feature framework and establish
+that the OS enabled PAC on every eligible CPU. The prototype does not read
+privileged ID or control registers and does not modify PAC state.
 
 ## PAC key-domain storage
 
-The domain module allocates opaque storage for APIA, APIB, APDA, APDB, and
-APGA key pairs, initializes the bytes from the kernel CSPRNG, and explicitly
-zeroes the allocation before freeing it. It refuses unload while domains
-remain live.
+The domain storage reserves five 128-bit key pairs: APIA, APIB, APDA, APDB,
+and APGA. The bytes are initialized with the kernel CSPRNG and explicitly
+zeroed before free. The API is kernel-private.
 
-This is storage only. It is not connected to a consumer or hardware key
-registers. It does not save host keys, install guest keys, restore host keys,
-or prevent preemption/interrupts while a guest key set is active.
+This is inert storage only. It does not save FreeBSD keys, install XNU keys,
+restore host keys, or prevent interrupts/preemption while a foreign key set
+is active. A production interface needs stronger opaque-handle ownership
+and concurrent-destruction rules.
 
-## Build system
+## Build
 
-Each KLD directory uses bsd.kmod.mk; the top-level directory uses
-bsd.subdir.mk. Build against the exact FreeBSD source/build tree for the
-target. Static checks on another OS do not validate FreeBSD API compatibility,
+Each KLD uses `bsd.kmod.mk`; the top-level directories use
+`bsd.subdir.mk`. Build against the exact FreeBSD source/build tree for the
+target. Source-pattern checks on another OS do not validate API compatibility,
 linkage, module dependencies, or runtime behavior.
