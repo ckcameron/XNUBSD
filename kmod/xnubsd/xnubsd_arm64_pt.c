@@ -233,7 +233,7 @@ pt_find_page(struct xnubsd_arm64_pt *pt, uint64_t pa,
  */
 static int
 pt_leaf_slot(struct xnubsd_arm64_pt *pt, uint64_t va, uint64_t **leaf,
-    uint64_t *tables[4], uint64_t **parent_slots[3],
+    uint64_t *parent_slots[3],
     struct xnubsd_arm64_pt_page *children[3])
 {
 	struct xnubsd_arm64_pt_page *page;
@@ -247,7 +247,6 @@ pt_leaf_slot(struct xnubsd_arm64_pt *pt, uint64_t va, uint64_t **leaf,
 	    pt->geometry.translation_granule_size, pt->root_pa);
 	if (table == NULL)
 		return (ENXIO);
-	tables[0] = table;
 	for (level = pt->layout.start_level; level < 3; level++) {
 		index = pt_index(pt, va, level);
 		slot = &table[index];
@@ -263,7 +262,6 @@ pt_leaf_slot(struct xnubsd_arm64_pt *pt, uint64_t va, uint64_t **leaf,
 		if (table == NULL)
 			return (ENXIO);
 		children[level - pt->layout.start_level] = page;
-		tables[level - pt->layout.start_level + 1] = table;
 	}
 	index = pt_index(pt, va, 3);
 	*leaf = &table[index];
@@ -398,7 +396,8 @@ xnubsd_arm64_pt_map_page(struct xnubsd_arm64_pt *pt, uint64_t va,
 				goto rollback;
 			}
 			child_pa = *slot & pt_output_mask(&pt->geometry);
-			if (!xnubsd_physmem_contains(pt->inventory, child_pa,
+			if (pt_find_page(pt, child_pa, NULL) == NULL ||
+			    !xnubsd_physmem_contains(pt->inventory, child_pa,
 			    pt->geometry.translation_granule_size)) {
 				error = EFAULT;
 				goto rollback;
@@ -452,16 +451,15 @@ xnubsd_arm64_pt_unmap_page(struct xnubsd_arm64_pt *pt, uint64_t va)
 {
 	struct xnubsd_arm64_pt_mapping **link, *mapping;
 	struct xnubsd_arm64_pt_page *children[3];
-	uint64_t *tables[4], **parent_slots[3], *leaf;
+	uint64_t *parent_slots[3], *leaf;
 	uint32_t level, slot_index;
 	int error;
 
 	if (pt == NULL)
 		return (EINVAL);
-	bzero(tables, sizeof(tables));
 	bzero(parent_slots, sizeof(parent_slots));
 	bzero(children, sizeof(children));
-	error = pt_leaf_slot(pt, va, &leaf, tables, parent_slots, children);
+	error = pt_leaf_slot(pt, va, &leaf, parent_slots, children);
 	if (error != 0)
 		return (error);
 	for (link = &pt->mappings; (mapping = *link) != NULL;
@@ -487,7 +485,7 @@ xnubsd_arm64_pt_unmap_page(struct xnubsd_arm64_pt *pt, uint64_t va)
 		if (!pt_table_is_empty(pt,
 		    children[slot_index]->physical_address))
 			break;
-		*parent_slots[slot_index] = NULL;
+		*parent_slots[slot_index] = 0;
 		(void)pt_release_unreachable_page(pt, children[slot_index]);
 	}
 	return (0);
@@ -499,7 +497,7 @@ xnubsd_arm64_pt_protect_page(struct xnubsd_arm64_pt *pt, uint64_t va,
 {
 	struct xnubsd_arm64_pt_mapping *mapping, *other;
 	struct xnubsd_arm64_pt_page *children[3];
-	uint64_t *tables[4], **parent_slots[3], *leaf, descriptor;
+	uint64_t *parent_slots[3], *leaf, descriptor;
 	int error;
 
 	if (pt == NULL)
