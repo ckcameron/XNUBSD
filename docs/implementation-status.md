@@ -15,7 +15,7 @@ See [xnulinux-parity.md](xnulinux-parity.md) for the feature-parity ledger.
 | Memory allocator ABI | v0.2 host-neutral arena request, handle, info, extent, and independent host/XNU geometry declarations |
 | Memory FKI contract | v0.1 host-neutral allocation and mapping request vocabulary; not exported or callable |
 | Memory provider | Preliminary source implementation in `xnubsd_fki.ko`; no FreeBSD build/runtime validation |
-| Independent XNU pmap/TLB | Architecture and contract specified; implementation not started |
+| XNU physical-memory inventory | Source implementation added; explicit import only; no runtime validation |\n| ARM64 pmap geometry planner | Source implementation derives 4 KiB/16 KiB table layout; no page tables or register programming |\n| Independent XNU pmap/TLB | Architecture and contract specified; page-table construction and TLB implementation not started |
 | XNU execution | Not implemented |
 | Exception/interrupt forwarding | Not implemented |
 | PAC hardware key switching | Not implemented |
@@ -99,7 +99,7 @@ as the leading candidate for wired, zeroed physical extents. See
 [freebsd-16-current-vm-allocation-audit.md](freebsd-16-current-vm-allocation-audit.md).
 This is not compile/link/runtime validation.
 
-No XNU code is included in this prototype. The XNU machine layer, loader,
+See [xnubsd-physmem-pmap-bootstrap.md](xnubsd-physmem-pmap-bootstrap.md). The bootstrap KLD now contains an explicit arena-import routine that validates and snapshots physical extents while retaining the arena reference. It is not invoked during module load, and the current bootstrap still does not reserve memory. A geometry planner validates the initial 4 KiB/16 KiB ARM64 translation configuration and derives table levels/index geometry. It rejects 52-bit PA/VA configurations pending LPA2/LVA work. It does not allocate or write page tables.\n\nNo XNU execution code is included in this prototype. The XNU machine layer, loader,
 world switch, independent pmap, device bridges, tooling, and integration
 tests remain to be ported or independently implemented with license
 boundaries preserved.
