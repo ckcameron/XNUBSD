@@ -44,7 +44,7 @@ xnubsd_caps_modevent(module_t module, int event, void *arg)
 	case MOD_LOAD:
 		xnubsd_page_size = PAGE_SIZE;
 		xnubsd_cpu_count = mp_ncpus;
-		xnubsd_physmem_mib = ((uint64_t)vm_phys_pages *
+		xnubsd_physmem_mib = ((uint64_t)physmem *
 		    PAGE_SIZE) / (1024 * 1024);
 		xnubsd_page_size_compatible = (PAGE_SIZE == 4096);
 		printf("xnubsd_caps: snapshot captured (page=%lu, cpus=%u, "
