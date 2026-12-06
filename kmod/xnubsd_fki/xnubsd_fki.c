@@ -36,6 +36,8 @@ static const struct xnubsd_fki_memory_ops fki_memory_dispatch = {
 	.region_alloc = xnubsd_memory_fki_region_alloc,
 	.query = xnubsd_memory_query,
 	.get_extent = xnubsd_memory_get_extent,
+	.acquire = xnubsd_memory_acquire,
+	.drop = xnubsd_memory_drop,
 	.region_free = xnubsd_memory_release
 };
 
