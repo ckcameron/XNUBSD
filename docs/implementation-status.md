@@ -49,9 +49,9 @@ bounded physically contiguous runs using the pinned no-object allocator,
 publishes generation-tagged opaque handles only after all runs succeed,
 tracks references, and rolls back partial reservations. Release is limited to
 unmapped RESERVED arenas, re-zeroes pages, and drops the allocator-established
-wire references. The allocator uses `VM_ALLOC_WAITOK` without `VM_ALLOC_NORECLAIM`; reservation
-is therefore a sleepable thread-context operation and may wait under memory
-pressure.
+wire references. The physical extent allocator uses `VM_ALLOC_NOWAIT` to avoid unbounded
+sleep/retry when physical fragmentation prevents a large contiguous run.
+Metadata allocation and mutex use still require sleepable thread context.
 
 This is source implementation only. No FreeBSD KLD build has verified symbol
 export or linkability, and no runtime test has exercised allocation, rollback,
