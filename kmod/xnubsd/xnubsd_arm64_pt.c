@@ -763,6 +763,54 @@ xnubsd_arm64_pt_protect_page(struct xnubsd_arm64_pt *pt, uint64_t va,
 	return (0);
 }
 
+int
+xnubsd_arm64_pt_protect_block(struct xnubsd_arm64_pt *pt, uint64_t va,
+    uint32_t protection)
+{
+	struct xnubsd_arm64_pt_mapping *mapping, *other;
+	struct xnubsd_arm64_pt_page *children[3];
+	uint64_t *parent_slots[3], *leaf, descriptor;
+	int error;
+
+	if (pt == NULL)
+		return (EINVAL);
+	for (mapping = pt->mappings; mapping != NULL; mapping = mapping->next) {
+		if (mapping->virtual_address == va && mapping->level < 3)
+			break;
+	}
+	if (mapping == NULL)
+		return (ENOENT);
+	bzero(parent_slots, sizeof(parent_slots));
+	bzero(children, sizeof(children));
+	error = pt_leaf_slot(pt, va, &leaf, parent_slots, children);
+	if (error != 0)
+		return (error);
+	for (mapping = pt->mappings; mapping != NULL; mapping = mapping->next) {
+		if (mapping->virtual_address == va)
+			break;
+	}
+	if (mapping == NULL)
+		return (EFAULT);
+	for (other = pt->mappings; other != NULL; other = other->next) {
+		if (other == mapping ||
+		    other->physical_address != mapping->physical_address)
+			continue;
+		if (((protection & XNUBSD_PMAP_PROT_EXEC) != 0 &&
+		    (other->protection & XNUBSD_PMAP_PROT_WRITE) != 0) ||
+		    ((protection & XNUBSD_PMAP_PROT_WRITE) != 0 &&
+		    (other->protection & XNUBSD_PMAP_PROT_EXEC) != 0))
+			return (EACCES);
+	}
+	error = xnubsd_arm64_pmap_leaf_descriptor(pt->inventory,
+	    &pt->geometry, mapping->level, mapping->physical_address, protection,
+	    mapping->memory_attribute, mapping->shareability, &descriptor);
+	if (error != 0)
+		return (error);
+	*leaf = descriptor;
+	mapping->protection = protection;
+	return (0);
+}
+
 
 uint64_t
 xnubsd_arm64_pt_root_pa(const struct xnubsd_arm64_pt *pt)
