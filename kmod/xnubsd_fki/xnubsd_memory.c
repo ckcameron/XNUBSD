@@ -161,8 +161,8 @@ xnubsd_memory_reserve(const struct xnubsd_memory_request *request,
 	total_pages64 = request->requested_bytes / PAGE_SIZE;
 	if (total_pages64 > ULONG_MAX)
 		return (EOVERFLOW);
-	extent_count64 = (request->requested_bytes + extent_bytes - 1) /
-	    extent_bytes;
+	/* Subtract before dividing to avoid addition overflow. */
+	extent_count64 = 1 + (request->requested_bytes - 1) / extent_bytes;
 	if (extent_count64 == 0 ||
 	    extent_count64 > XNUBSD_MEMORY_MAX_EXTENTS)
 		return (E2BIG);
