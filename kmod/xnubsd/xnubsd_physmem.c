@@ -188,11 +188,13 @@ fail:
 	return (error);
 }
 
-void
+int
 xnubsd_physmem_destroy(struct xnubsd_physmem *inventory)
 {
 	if (inventory == NULL)
-		return;
+		return (EINVAL);
+	if (inventory->page_table_pages_allocated != 0)
+		return (EBUSY);
 	if (inventory->ranges != NULL) {
 		uint32_t i;
 
