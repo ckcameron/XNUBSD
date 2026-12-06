@@ -30,8 +30,9 @@ prototype; it does not yet execute XNU.
   not separate KLDs unless a concrete isolation or lifecycle requirement emerges.
 - `include` — host-neutral FKI and memory ABIs plus kernel-private interfaces.
 - `tests/check-source.sh` — portable source-contract checks.
-- `docs` — architecture, validation, implementation notes, and the complete
-  [xnulinux FKI v5 porting map](docs/xnulinux-fki-v5.md).
+- `docs` — architecture, validation, implementation notes, the complete
+  [xnulinux FKI v5 porting map](docs/xnulinux-fki-v5.md), and the
+  [ARM64 translation-maintenance design](docs/arm64-translation-maintenance.md).
 
 ## Current implementation boundary
 
@@ -49,8 +50,9 @@ assume that reading privileged feature registers is safe or that hardware
 feature presence means FreeBSD has enabled the feature. PAC key storage does
 not install keys into registers and does not isolate XNU's key domain.
 
-Not implemented: active independent XNU pmap/TLB ownership, CPU entry/exit
-assembly, PAC key save/install/restore, exception and interrupt forwarding,
+Not implemented: active independent XNU pmap/TLB ownership, live BBM and SMP
+shootdown, ASID allocation/rollover, CPU entry/exit assembly, PAC key
+save/install/restore, exception and interrupt forwarding,
 IPI routing, XNU kernel collection loading, or device bridges. Physical-memory
 reservation and inactive page-table construction exist only as unbuilt source
 prototypes; no XNU mapping is active and no extent transport or XNU execution
