@@ -90,13 +90,19 @@ xnubsd_arm64_pmap_leaf_descriptor(
 	switch (memory_attribute) {
 	case XNUBSD_PMAP_ATTR_NORMAL_WB:
 		attr_index = 0;
+		if (shareability != XNUBSD_PMAP_SH_INNER)
+			return (EINVAL);
 		break;
 	case XNUBSD_PMAP_ATTR_NORMAL_NC:
 		attr_index = 1;
+		if (shareability != XNUBSD_PMAP_SH_INNER ||
+		    (protection & XNUBSD_PMAP_PROT_EXEC) != 0)
+			return (EINVAL);
 		break;
 	case XNUBSD_PMAP_ATTR_DEVICE_nGnRnE:
 		attr_index = 2;
-		if ((protection & XNUBSD_PMAP_PROT_EXEC) != 0)
+		if ((protection & XNUBSD_PMAP_PROT_EXEC) != 0 ||
+		    shareability != XNUBSD_PMAP_SH_OUTER)
 			return (EINVAL);
 		break;
 	default:
