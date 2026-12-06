@@ -19,6 +19,18 @@ MALLOC_DEFINE(M_XNUBSD_PHYSMEM, "xnubsd_physmem",
     "XNUBSD XNU physical-memory inventory");
 
 static bool
+xnubsd_physmem_reserved_zero(const uint32_t *fields, size_t count)
+{
+	size_t i;
+
+	for (i = 0; i < count; i++) {
+		if (fields[i] != 0)
+			return (false);
+	}
+	return (true);
+}
+
+static bool
 xnubsd_physmem_extent_valid(const struct xnubsd_memory_extent *extent,
     uint32_t host_page_size)
 {
@@ -200,7 +212,7 @@ xnubsd_arm64_pmap_geometry_validate(
 	if (inventory == NULL || inventory->ranges == NULL ||
 	    geometry == NULL || geometry->host_page_size == 0 ||
 	    geometry->host_page_size != inventory->host_page_size ||
-	    !memory_reserved_fields_zero((const uint64_t *)geometry->reserved,
+	    !xnubsd_physmem_reserved_zero(geometry->reserved,
 	    nitems(geometry->reserved)))
 		return (EINVAL);
 
