@@ -376,6 +376,8 @@ xnubsd_arm64_pt_map_page(struct xnubsd_arm64_pt *pt, uint64_t va,
 	mapping->protection = protection;
 	mapping->memory_attribute = memory_attribute;
 	mapping->shareability = shareability;
+	mapping->level = 3;
+	mapping->length_bytes = UINT64_C(1) << pt->layout.page_shift;
 
 	bzero(new_pages, sizeof(new_pages));
 	bzero(new_slots, sizeof(new_slots));
