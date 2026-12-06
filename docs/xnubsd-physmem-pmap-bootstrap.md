@@ -82,13 +82,64 @@ translation granule and fit within the configured PA width. A geometry
 configuration that fails these checks is rejected before any page-table
 allocation is attempted.
 
+## Page-table backing allocator
+
+The inventory now builds a per-extent allocation bitmap at host-page
+granularity. `xnubsd_physmem_pt_page_alloc()` and
+`xnubsd_physmem_pt_page_free()` reserve and release translation-granule-sized
+page-table backing from the imported arena.
+
+The allocator always consumes complete FreeBSD host-page ownership units:
+
+- Host 4 KiB / XNU granule 16 KiB: four contiguous host pages are allocated
+  together, with 16 KiB physical alignment.
+- Host 16 KiB / XNU granule 4 KiB: one complete 16 KiB host page is consumed
+  for each 4 KiB translation table. This intentionally wastes the unused
+  subpages rather than returning part of a FreeBSD allocation unit.
+- Equal host and translation granules: one host page backs one table page.
+
+Allocations are first-fit within an extent and cannot span extents. The
+allocator is currently caller-serialized; it is not internally locked.
+Inventory destruction returns `EBUSY` while any page-table backing remains
+allocated. The caller must free all table pages only after the corresponding
+XNU tables are unreachable and required TLB invalidations have completed.
+
+This is a physical backing allocator only. It returns physical addresses but
+does not map them into the FreeBSD kernel or an XNU address space, and it
+does not initialize table contents.
+
+## ARM64 descriptor encoders
+
+`kmod/xnubsd/xnubsd_arm64_pmap.c` adds helpers for table descriptors and
+leaf descriptors. The leaf encoder supports page descriptors at level 3 and
+block descriptors at levels 1 and 2; level-0 blocks are rejected. It applies
+the initial kernel-only policy:
+
+- EL1 read/write or read-only mappings; EL0 access is not granted.
+- W^X is enforced.
+- UXN is always set; PXN is set unless EL1 execution is explicitly requested.
+- Access flag is set and mappings are non-global.
+- Normal WB uses MAIR Attr0 (`0xff`), Normal NC uses Attr1 (`0x44`), and
+  Device-nGnRnE uses Attr2 (`0x00`).
+- Normal memory is restricted to inner-shareable mappings. Device memory is
+  restricted to outer-shareable mappings and cannot be executable.
+- Table descriptors prohibit EL0 access and EL0 execution through the
+  subordinate table.
+
+The declared `XNUBSD_ARM64_MAIR_VALUE` is `0x44ff`. It is a proposed
+XNU-owned MAIR_EL1 layout, not a value programmed into the host. These
+helpers encode 64-bit descriptor values only; they do not allocate or write
+translation tables, clean data cache lines, issue barriers, program
+translation registers, or invalidate TLBs.
+
 ## Still required before page-table construction
 
 The inventory is not yet a page-table allocator. The next implementation
 must resolve all of the following:
 
 - A safe way to access and initialize reserved physical pages from the
-  FreeBSD-hosted XNU context without exposing a FreeBSD VA as an XNU VA.
+  FreeBSD-hosted XNU context without exposing a FreeBSD VA as an XNU VA. The
+  new backing allocator deliberately stops before this unresolved mapping step.
 - A dedicated page-table-page allocator that tracks the host allocation
   ownership unit when host and XNU page sizes differ.
 - ARM64 descriptor construction, including table/block/page descriptors,
@@ -106,11 +157,12 @@ No XNU mapping or execution capability is advertised by this milestone.
 ## Source and validation status
 
 The source is included in the existing `xnubsd.ko`; the two-KLD layout is
-unchanged. Source-contract checks cover the inventory lifetime, range
-validation, overlap checks, geometry restrictions, and translation-table
-layout derivation.
+unchanged. Source-contract checks cover the inventory lifetime, range validation,
+overlap checks, geometry restrictions, translation-table layout derivation,
+host-page-aware page-table backing allocation, and ARM64 descriptor policy.
 
 The code has not been compiled against FreeBSD 16-CURRENT/ARM64. The
-inventory has not been exercised against a live allocator, and no physical
-page-table memory has been allocated or written. Both 4 KiB and 16 KiB
+inventory has not been exercised against a live allocator, and the physical backing allocator has not been exercised against a live arena,
+and no page-table memory has been mapped or written. Descriptor encodings have
+not been checked against an ARM64 emulator or hardware. Both 4 KiB and 16 KiB
 configurations remain unvalidated.
