@@ -80,8 +80,7 @@ struct xnubsd_arm64_pmap_layout {
 
 /*
  * Validate the initial ARM64 pmap geometry and derive its translation-table
- * shape. This does not allocate tables, program translation registers, or
- * enable a translation regime. Initial XNU VM page size equals the granule.
+ * shape. Initial XNU VM page size equals the translation granule.
  */
 int xnubsd_arm64_pmap_layout_compute(
     const struct xnubsd_physmem *inventory,
@@ -109,5 +108,22 @@ int xnubsd_arm64_pmap_leaf_descriptor(
 int xnubsd_arm64_pmap_geometry_validate(
     const struct xnubsd_physmem *inventory,
     const struct xnubsd_arm64_pmap_geometry *geometry);
+
+/*
+ * Inactive XNU stage-1 table hierarchy. The implementation writes tables
+ * through FreeBSD's existing ARM64 direct map only after validating that
+ * every host-page-sized portion of the reserved table page is mapped there.
+ * The returned root PA is not an active TTBR and must not be installed until
+ * a separate host/XNU execution-transition design is complete.
+ */
+struct xnubsd_arm64_pt;
+int xnubsd_arm64_pt_create(struct xnubsd_physmem *,
+    const struct xnubsd_arm64_pmap_geometry *, struct xnubsd_arm64_pt **);
+int xnubsd_arm64_pt_map_page(struct xnubsd_arm64_pt *, uint64_t, uint64_t,
+    uint32_t, uint32_t, uint32_t);
+uint64_t xnubsd_arm64_pt_root_pa(const struct xnubsd_arm64_pt *);
+void xnubsd_arm64_pt_layout(const struct xnubsd_arm64_pt *,
+    struct xnubsd_arm64_pmap_layout *);
+int xnubsd_arm64_pt_destroy(struct xnubsd_arm64_pt *);
 
 #endif /* _XNUBSD_PHYSMEM_H_ */
