@@ -217,8 +217,13 @@ mapping at the same level, with contiguous physical addresses and identical
 protection, memory attribute, and shareability. It verifies the table's
 actual descriptors against the metadata before replacing the parent table
 descriptor with a block descriptor. If the old child table cannot be freed,
-its now-unreachable backing remains tracked for destroy retry. Automatic
-partial-range operations and concurrent mutation are not implemented.
+its now-unreachable backing remains tracked for destroy retry. Range unmap and protection operations now preflight continuous coverage and
+split only boundary blocks. They preserve fully covered blocks when possible;
+partial intersections are reduced to child blocks or pages. Range protection
+validates descriptors and final W^X alias relationships before changing
+leaves. If an unexpected structural inconsistency is discovered during the
+commit pass, a prefix may already have been updated or removed. Concurrent
+mutation is not implemented.
 
 `xnubsd_arm64_pt_root_pa()` returns the physical address of the root,
 not a host or XNU virtual address. `xnubsd_arm64_pt_destroy()` frees
