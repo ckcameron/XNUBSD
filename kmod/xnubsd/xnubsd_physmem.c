@@ -57,8 +57,11 @@ xnubsd_physmem_import(struct xnubsd_physmem *inventory,
 	uint32_t i, j;
 	int error;
 
-	if (inventory == NULL || memory_ops == NULL || arena == 0 ||
-	    memory_ops->get_geometry == NULL || memory_ops->query == NULL ||
+	if (inventory == NULL || memory_ops == NULL || arena == 0)
+		return (EINVAL);
+	if (inventory->arena_reference_held || inventory->ranges != NULL)
+		return (EBUSY);
+	if (memory_ops->get_geometry == NULL || memory_ops->query == NULL ||
 	    memory_ops->get_extent == NULL || memory_ops->acquire == NULL ||
 	    memory_ops->drop == NULL)
 		return (EINVAL);
