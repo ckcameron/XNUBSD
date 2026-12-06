@@ -11,9 +11,9 @@ See [xnulinux-parity.md](xnulinux-parity.md) for the feature-parity ledger.
 | Component | State |
 |---|---|
 | `xnubsd.ko` | ARM64-only bootstrap module; intended XNU runtime boundary |
-| `xnubsd_fki.ko` | FKI provider with internal capability, PAC-status, and PAC-domain components; not yet FKI v5 compatible |
+| `xnubsd_fki.ko` | FKI provider with capability, PAC-status, PAC-domain, and preliminary memory components; not yet FKI v5 compatible |
 | Memory ABI | v0.2 host-neutral request, handle, info, extent, and independent host/XNU geometry declarations |
-| Memory provider | Not implemented; no physical pages are allocated or reserved |
+| Memory provider | Preliminary source implementation in `xnubsd_fki.ko`; no FreeBSD build/runtime validation |
 | XNU execution | Not implemented |
 | Independent XNU pmap/TLB | Not implemented |
 | Exception/interrupt forwarding | Not implemented |
