@@ -637,6 +637,9 @@ xnubsd_arm64_pt_unmap_page(struct xnubsd_arm64_pt *pt, uint64_t va)
 
 	if (pt == NULL)
 		return (EINVAL);
+	mapping = pt_find_mapping(pt, va, NULL);
+	if (mapping == NULL || mapping->level != 3)
+		return (ENOENT);
 	bzero(parent_slots, sizeof(parent_slots));
 	bzero(children, sizeof(children));
 	error = pt_mapping_slot(pt, va, 3, &leaf, parent_slots, children);
@@ -750,7 +753,8 @@ xnubsd_arm64_pt_protect_page(struct xnubsd_arm64_pt *pt, uint64_t va,
 		return (EFAULT);
 	for (other = pt->mappings; other != NULL; other = other->next) {
 		if (other == mapping ||
-		    other->physical_address != mapping->physical_address)
+		    mapping->physical_address >= other->physical_address + other->length_bytes ||
+		    other->physical_address >= mapping->physical_address + mapping->length_bytes)
 			continue;
 		if (((protection & XNUBSD_PMAP_PROT_EXEC) != 0 &&
 		    (other->protection & XNUBSD_PMAP_PROT_WRITE) != 0) ||
