@@ -16,7 +16,9 @@ ARM64 source tree.
 This is a living implementation ledger. A feature is not complete because a
 header, stub, sysctl, or design document exists. Completion requires working
 implementation, relevant tests, and evidence recorded in
-[validation-matrix.md](validation-matrix.md).
+[validation-matrix.md](validation-matrix.md). The current FKI reference audit is
+pinned to xnulinux commit `448198fbc65e2be1d129b220dc6ebfb9a0eef62f`; see
+[fki-v5 porting contract](xnulinux-fki-v5.md) for the full 83-function ABI map.
 
 ## Platform contract
 
@@ -91,7 +93,8 @@ Status values: **Not started**, **Design**, **Prototype**, **Implemented**,
 The reference repository is organized around these principal surfaces:
 
 - `xnu-ko/`: XNU image loading and execution runtime.
-- `fki-ko/`: out-of-tree host-service provider and FKI ABI.
+- `fki-ko/`: out-of-tree host-service provider and FKI ABI; current audit is
+  recorded in [xnulinux-fki-v5.md](xnulinux-fki-v5.md).
 - `xnu-patches/`: XNU machine layer and hosted-kernel adaptations.
 - `kexts/`: XNU-visible CPU, disk, display, input, Ethernet, channels,
   keystore, and graphics devices.
