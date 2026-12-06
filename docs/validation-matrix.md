@@ -5,7 +5,7 @@
 | `sh tests/check-source.sh` | Not run in a local checkout | Portable source-contract script updated for the memory provider |
 | In-memory source-contract review | 22/22 predicates passed against fetched branch files | Presence and consistency checks only; not a C compile or execution test |
 | Pinned FreeBSD VM allocator/release source audit | Completed against `7d5c3cf5c4aada6bf80b8f9c1416bb7036f2212f` | Candidate API and unmanaged-page release semantics documented; no module linkability or runtime claim |
-| Memory provider source implementation | Added to FKI KLD; not compiled | Bounded runs, rollback, opaque handles, references, RESERVED-only release path present in source |
+| Memory provider source implementation | Added to FKI KLD; not compiled | Bounded runs, rollback, opaque handles, references, RESERVED-only release path present in source |\n| XNU physical-memory inventory | Added to bootstrap KLD; not compiled or invoked | Explicit arena import, extent validation, overlap checks, held arena reference; no page-table mapping |\n| ARM64 pmap geometry planner | Added to bootstrap KLD; not compiled or executed | Validates initial geometry and derives table shape only; no descriptor generation or register writes |
 | FreeBSD 16-CURRENT/arm64 KLD build (4 KiB) | Not run | No compile claim |
 | FreeBSD 16-CURRENT/arm64 KLD build (16 KiB) | Not run | No compile claim |
 | Module load/unload on FreeBSD/arm64 | Not run | No runtime claim |
