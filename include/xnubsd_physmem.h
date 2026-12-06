@@ -121,6 +121,9 @@ int xnubsd_arm64_pt_create(struct xnubsd_physmem *,
     const struct xnubsd_arm64_pmap_geometry *, struct xnubsd_arm64_pt **);
 int xnubsd_arm64_pt_map_page(struct xnubsd_arm64_pt *, uint64_t, uint64_t,
     uint32_t, uint32_t, uint32_t);
+int xnubsd_arm64_pt_unmap_page(struct xnubsd_arm64_pt *, uint64_t);
+int xnubsd_arm64_pt_protect_page(struct xnubsd_arm64_pt *, uint64_t,
+    uint32_t);
 uint64_t xnubsd_arm64_pt_root_pa(const struct xnubsd_arm64_pt *);
 void xnubsd_arm64_pt_layout(const struct xnubsd_arm64_pt *,
     struct xnubsd_arm64_pmap_layout *);
