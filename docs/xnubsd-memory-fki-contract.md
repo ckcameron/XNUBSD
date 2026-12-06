@@ -191,8 +191,8 @@ never optimistically return it to FreeBSD.
    current adapter supports fragmented region allocation only, subject to
    the provider's 8 GiB minimum; contiguous allocation returns
    `EOPNOTSUPP`. Extent enumeration is restricted to trusted bootstrap code.
-3. Implement XNU physical-range bookkeeping for the reserved arena.
-4. Implement a standalone ARM64 XNU pmap root and page-table allocator.
+3. **Partially implemented:** `xnubsd_physmem_import()` snapshots and validates a reserved arena's physical ranges, retaining an arena reference. It is not yet invoked by the bootstrap loader. See [xnubsd-physmem-pmap-bootstrap.md](xnubsd-physmem-pmap-bootstrap.md).
+4. **Partially implemented:** the geometry planner validates supported 4 KiB/16 KiB granules and derives the translation-table shape. A pmap root and page-table allocator remain unimplemented.
 5. Add map/unmap and TLB shootdown with a single bootstrap address space.
 6. Add cache and instruction-cache maintenance and W^X transitions.
 7. Add high-window transaction semantics.
