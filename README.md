@@ -38,21 +38,23 @@ prototype; it does not yet execute XNU.
 The current prototype contains a bootstrap boundary, a snapshot of basic host
 properties, a small kernel-internal FKI service subset (capability query,
 monotonic time, random bytes, bounded text logging), opaque storage for the
-five architectural PAC key pairs, and a preliminary physical-memory arena
-provider. The memory provider uses bounded wired extents, generation-tagged
-handles, rollback, and reference tracking, but has not been built or tested
-against FreeBSD. These are scaffolding, not parity-level implementations.
+five architectural PAC key pairs, a preliminary physical-memory arena
+provider, and an inactive XNU-owned ARM64 translation-table builder. The
+builder supports page and L1/L2 block mappings, split/coalesce, range unmap,
+and range protection, but it is not activated and has not been built or
+executed against FreeBSD. These are scaffolding, not parity-level implementations.
 
 The PAC component intentionally reports **UNKNOWN**. A generic KLD must not
 assume that reading privileged feature registers is safe or that hardware
 feature presence means FreeBSD has enabled the feature. PAC key storage does
 not install keys into registers and does not isolate XNU's key domain.
 
-Not implemented: independent XNU pmap/TLB ownership, CPU entry/exit assembly,
-PAC key save/install/restore, exception and interrupt forwarding, IPI routing,
-XNU kernel collection loading, or device bridges. Physical-memory reservation
-is implemented only as an unbuilt source prototype; no XNU mapping or extent
-transport exists. No XNU code is entered.
+Not implemented: active independent XNU pmap/TLB ownership, CPU entry/exit
+assembly, PAC key save/install/restore, exception and interrupt forwarding,
+IPI routing, XNU kernel collection loading, or device bridges. Physical-memory
+reservation and inactive page-table construction exist only as unbuilt source
+prototypes; no XNU mapping is active and no extent transport or XNU execution
+path exists. No XNU code is entered.
 
 ## Build and checks
 
