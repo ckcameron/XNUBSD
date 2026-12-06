@@ -98,8 +98,10 @@ int xnubsd_arm64_pmap_layout_compute(
 #define XNUBSD_ARM64_MAIR_VALUE UINT64_C(0x44ff)
 
 int xnubsd_arm64_pmap_table_descriptor(
+    const struct xnubsd_physmem *,
     const struct xnubsd_arm64_pmap_geometry *, uint32_t, uint64_t, uint64_t *);
 int xnubsd_arm64_pmap_leaf_descriptor(
+    const struct xnubsd_physmem *,
     const struct xnubsd_arm64_pmap_geometry *, uint32_t, uint64_t,
     uint32_t, uint32_t, uint32_t, uint64_t *);
 
