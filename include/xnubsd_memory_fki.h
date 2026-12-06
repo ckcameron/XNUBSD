@@ -23,6 +23,12 @@
 #define XNUBSD_MEMORY_FKI_ALLOC_F_WIRED   (UINT64_C(1) << 1)
 #define XNUBSD_MEMORY_FKI_ALLOC_F_NO_DUMP (UINT64_C(1) << 2)
 
+/*
+ * The current FreeBSD arena backend requires ZERO and WIRED together.
+ * Callers must set both; NO_DUMP is optional. This is an implementation
+ * constraint, not a relaxation of the request flags' meaning.
+ */
+
 /* XNU mapping permissions; WRITE|EXECUTE is invalid (W^X). */
 #define XNUBSD_MEMORY_FKI_PROT_READ  (UINT32_C(1) << 0)
 #define XNUBSD_MEMORY_FKI_PROT_WRITE (UINT32_C(1) << 1)
