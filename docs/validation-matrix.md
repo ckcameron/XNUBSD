@@ -8,7 +8,7 @@
 | Memory provider source implementation | Added to FKI KLD; not compiled | Bounded runs, rollback, opaque handles, references, RESERVED-only release path present in source |
 | XNU physical-memory inventory | Added to bootstrap KLD; not compiled or invoked | Explicit arena import, extent validation, overlap checks, held arena reference; no page-table mapping |
 | ARM64 pmap geometry planner | Added to bootstrap KLD; not compiled or executed | Validates initial geometry and derives table shape only |
-| Page-table backing allocator | Added to bootstrap KLD; not compiled or exercised | Host-page ownership bitmap and granule-aligned first-fit allocation; no physical mappings |
+| Page-table backing allocator | Added to bootstrap KLD; not compiled or exercised | Host-page ownership tags, granule-specific frees, and aligned first-fit allocation; no physical mappings |
 | ARM64 descriptor encoders | Added to bootstrap KLD; not compiled or hardware/emulator-tested | Encodes table, block, and page descriptors with initial W^X/MAIR/shareability policy; no table writes or register programming |
 | FreeBSD 16-CURRENT/arm64 KLD build (4 KiB) | Not run | No compile claim |
 | FreeBSD 16-CURRENT/arm64 KLD build (16 KiB) | Not run | No compile claim |
