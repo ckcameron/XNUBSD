@@ -84,9 +84,9 @@ allocation is attempted.
 
 ## Page-table backing allocator
 
-The inventory now builds per-host-page allocation tags in each imported extent. Each tag
-records the translation granule of the outstanding allocation, so a page
-cannot accidentally be freed using a different granule size. `xnubsd_physmem_pt_page_alloc()` and
+The inventory now builds per-host-page allocation tags in each imported extent. Each tag records the
+translation granule of the outstanding allocation, so a page cannot
+accidentally be freed using a different granule size. `xnubsd_physmem_pt_page_alloc()` and
 `xnubsd_physmem_pt_page_free()` reserve and release translation-granule-sized
 page-table backing from the imported arena.
 
@@ -129,7 +129,10 @@ the initial kernel-only policy:
 
 The declared `XNUBSD_ARM64_MAIR_VALUE` is `0x44ff`. It is a proposed
 XNU-owned MAIR_EL1 layout, not a value programmed into the host. These
-helpers encode 64-bit descriptor values only; they do not allocate or write
+helpers encode 64-bit descriptor values only. Table descriptors must point
+into the reserved arena; normal-memory leaf descriptors must cover a range
+inside one imported extent. Device descriptors may address MMIO outside the
+arena, subject to PA-width and alignment checks. They do not allocate or write
 translation tables, clean data cache lines, issue barriers, program
 translation registers, or invalidate TLBs.
 
