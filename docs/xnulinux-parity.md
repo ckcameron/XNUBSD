@@ -37,7 +37,7 @@ implementation, relevant tests, and evidence recorded in
 
 ## Kernel-module boundary
 
-The intended loadable-module layout is two modules, mirroring xnulinux's
+The loadable-module layout is two modules, mirroring xnulinux's
 separation of the XNU runtime from host services:
 
 | Module | Responsibility |
@@ -51,11 +51,10 @@ subsystem in its own KLD. Optional device functionality should normally live
 in XNU kexts or userland services, following the reference architecture,
 rather than creating more FreeBSD kernel modules without a demonstrated need.
 
-The current prototype's separate `xnubsd_caps.ko`, `xnubsd_pauth.ko`,
-and `xnubsd_pauth_domain.ko` responsibilities are candidates to become
-internal components of the FKI provider or XNU runtime. Their public/internal
-interfaces should remain testable without retaining separate module
-lifecycles.
+The prototype's capability, PAC-status, and PAC-domain code has been moved
+into internal source components of `xnubsd_fki.ko`. Only `xnubsd.ko` and
+`xnubsd_fki.ko` are listed in the KLD build. The source split remains visible
+for testing and review without creating separate module lifecycles.
 
 ## Feature-parity workstreams
 
