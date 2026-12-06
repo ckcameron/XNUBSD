@@ -1084,6 +1084,205 @@ xnubsd_arm64_pt_protect_block(struct xnubsd_arm64_pt *pt, uint64_t va,
 }
 
 
+/* Find the mapping whose half-open VA interval contains va. */
+static struct xnubsd_arm64_pt_mapping *
+pt_find_mapping_containing(struct xnubsd_arm64_pt *pt, uint64_t va)
+{
+	struct xnubsd_arm64_pt_mapping *mapping;
+
+	for (mapping = pt->mappings; mapping != NULL; mapping = mapping->next) {
+		if (va >= mapping->virtual_address &&
+		    va - mapping->virtual_address < mapping->length_bytes)
+			return (mapping);
+	}
+	return (NULL);
+}
+
+/*
+ * Validate continuous coverage and split only blocks cut by either range
+ * boundary. Splitting preserves the effective mapping if a later check fails.
+ */
+static int
+pt_prepare_range(struct xnubsd_arm64_pt *pt, uint64_t va, uint64_t size)
+{
+	struct xnubsd_arm64_pt_mapping *mapping;
+	uint64_t cursor, remaining, offset, available;
+	int error;
+
+	cursor = va;
+	remaining = size;
+	while (remaining != 0) {
+		mapping = pt_find_mapping_containing(pt, cursor);
+		if (mapping == NULL)
+			return (ENOENT);
+		offset = cursor - mapping->virtual_address;
+		available = mapping->length_bytes - offset;
+		if (mapping->level < 3 &&
+		    (offset != 0 || remaining < mapping->length_bytes)) {
+			error = pt_split_block(pt, mapping->virtual_address);
+			if (error != 0)
+				return (error);
+			continue;
+		}
+		if (available > remaining)
+			available = remaining;
+		remaining -= available;
+		if (remaining != 0)
+			cursor += available;
+	}
+	return (0);
+}
+
+static bool
+pt_mapping_va_in_range(const struct xnubsd_arm64_pt_mapping *mapping,
+    uint64_t va, uint64_t size)
+{
+	return (mapping->virtual_address >= va &&
+	    mapping->virtual_address - va < size);
+}
+
+/*
+ * Remove a contiguous, page-aligned virtual range. Coverage is checked and
+ * partially intersected blocks are split before any mapping is removed.
+ * A structural error during the removal pass can still leave a prefix
+ * removed; callers must treat nonzero returns as potentially partial.
+ */
+int
+xnubsd_arm64_pt_unmap_range(struct xnubsd_arm64_pt *pt, uint64_t va,
+    uint64_t size)
+{
+	struct xnubsd_arm64_pt_mapping *mapping;
+	uint64_t cursor, remaining, length;
+	int error;
+
+	if (pt == NULL || size == 0 ||
+	    (va & ((UINT64_C(1) << pt->layout.page_shift) - 1)) != 0 ||
+	    (size & ((UINT64_C(1) << pt->layout.page_shift) - 1)) != 0 ||
+	    va > UINT64_MAX - (size - 1) ||
+	    !pt_va_canonical(&pt->geometry, va) ||
+	    !pt_va_canonical(&pt->geometry, va + size - 1))
+		return (EINVAL);
+	error = pt_prepare_range(pt, va, size);
+	if (error != 0)
+		return (error);
+
+	cursor = va;
+	remaining = size;
+	while (remaining != 0) {
+		mapping = pt_find_mapping_containing(pt, cursor);
+		if (mapping == NULL || mapping->virtual_address != cursor ||
+		    mapping->length_bytes > remaining)
+			return (EFAULT);
+		length = mapping->length_bytes;
+		if (mapping->level == 3)
+			error = xnubsd_arm64_pt_unmap_page(pt, cursor);
+		else
+			error = xnubsd_arm64_pt_unmap_block(pt, cursor);
+		if (error != 0)
+			return (error);
+		remaining -= length;
+		if (remaining != 0)
+			cursor += length;
+	}
+	return (0);
+}
+
+/*
+ * Change protection over a contiguous range. First split boundary blocks
+ * and validate every resulting descriptor and physical alias against the
+ * final protection of all mappings in the requested range. Only then are
+ * descriptors and metadata updated in a second pass.
+ */
+int
+xnubsd_arm64_pt_protect_range(struct xnubsd_arm64_pt *pt, uint64_t va,
+    uint64_t size, uint32_t protection)
+{
+	struct xnubsd_arm64_pt_mapping *mapping, *other;
+	struct xnubsd_arm64_pt_page *children[3];
+	uint64_t *parent_slots[3], *leaf, descriptor;
+	uint64_t cursor, remaining, offset, length;
+	uint32_t other_protection;
+	int error;
+
+	if (pt == NULL || size == 0 ||
+	    (va & ((UINT64_C(1) << pt->layout.page_shift) - 1)) != 0 ||
+	    (size & ((UINT64_C(1) << pt->layout.page_shift) - 1)) != 0 ||
+	    va > UINT64_MAX - (size - 1) ||
+	    !pt_va_canonical(&pt->geometry, va) ||
+	    !pt_va_canonical(&pt->geometry, va + size - 1))
+		return (EINVAL);
+	error = pt_prepare_range(pt, va, size);
+	if (error != 0)
+		return (error);
+
+	/* Validation pass: no leaf descriptors are changed here. */
+	cursor = va;
+	remaining = size;
+	while (remaining != 0) {
+		mapping = pt_find_mapping_containing(pt, cursor);
+		if (mapping == NULL || mapping->virtual_address != cursor ||
+		    mapping->length_bytes > remaining)
+			return (EFAULT);
+		error = xnubsd_arm64_pmap_leaf_descriptor(pt->inventory,
+		    &pt->geometry, mapping->level, mapping->physical_address,
+		    protection, mapping->memory_attribute, mapping->shareability,
+		    &descriptor);
+		if (error != 0)
+			return (error);
+		for (other = pt->mappings; other != NULL; other = other->next) {
+			if (other == mapping ||
+			    mapping->physical_address >= other->physical_address +
+			    other->length_bytes ||
+			    other->physical_address >= mapping->physical_address +
+			    mapping->length_bytes)
+				continue;
+			other_protection = pt_mapping_va_in_range(other, va, size) ?
+			    protection : other->protection;
+			if (((protection & XNUBSD_PMAP_PROT_EXEC) != 0 &&
+			    (other_protection & XNUBSD_PMAP_PROT_WRITE) != 0) ||
+			    ((protection & XNUBSD_PMAP_PROT_WRITE) != 0 &&
+			    (other_protection & XNUBSD_PMAP_PROT_EXEC) != 0))
+				return (EACCES);
+		}
+		length = mapping->length_bytes;
+		remaining -= length;
+		if (remaining != 0)
+			cursor += length;
+	}
+
+	/* Commit pass: caller serialization keeps the validated structure stable. */
+	cursor = va;
+	remaining = size;
+	while (remaining != 0) {
+		mapping = pt_find_mapping_containing(pt, cursor);
+		if (mapping == NULL)
+			return (EFAULT);
+		length = mapping->length_bytes;
+		offset = cursor - mapping->virtual_address;
+		if (offset != 0 || length > remaining)
+			return (EFAULT);
+		bzero(parent_slots, sizeof(parent_slots));
+		bzero(children, sizeof(children));
+		error = pt_mapping_slot(pt, cursor, mapping->level, &leaf,
+		    parent_slots, children);
+		if (error != 0)
+			return (error);
+		error = xnubsd_arm64_pmap_leaf_descriptor(pt->inventory,
+		    &pt->geometry, mapping->level, mapping->physical_address,
+		    protection, mapping->memory_attribute, mapping->shareability,
+		    &descriptor);
+		if (error != 0)
+			return (error);
+		*leaf = descriptor;
+		mapping->protection = protection;
+		remaining -= length;
+		if (remaining != 0)
+			cursor += length;
+	}
+	return (0);
+}
+
+
 uint64_t
 xnubsd_arm64_pt_root_pa(const struct xnubsd_arm64_pt *pt)
 {
