@@ -133,23 +133,24 @@ zeroed allocation, and has a matching unmanaged-page unwire path through
 `vm_page_unwire()`. This is a source-level finding, not a KLD build result.
 
 Do not edit `vm_page` internals or VM queues. Do not use an assumed generic
-free routine. The exact target checkout must be re-audited, and symbol export,
-out-of-tree module linkability, page-descriptor iteration, allocation
-rollback, and 4 KiB/16 KiB boot behavior remain open gates. No allocator calls
-are committed in this milestone.
+free routine. The allocator implementation itself iterates the returned run
+as `m_ret` through `&m_ret[npages]`, supporting the same descriptor-array
+iteration used by this provider. The provider implementation is now present,
+but the exact target checkout must be re-audited and symbol export,
+out-of-tree module linkability, runtime rollback, memory-pressure behavior,
+and 4 KiB/16 KiB boot behavior remain open gates.
 
 ## Implementation sequence
 
 1. Pin the exact FreeBSD 16-CURRENT source revision and document the 4 KiB
-   and 16 KiB kernel configurations.
-2. Verify allocator APIs, flags, object requirements, wiring behavior, and
-   release semantics against that revision.
-3. Implement bounded extents, complete rollback, zeroing, ownership records,
-   generation-tagged handles, and serialized lifecycle.
+   and 16 KiB kernel configurations. The source audit is pinned; target-build
+   checkout identity still needs to be recorded.
+2. Re-audit allocator APIs and confirm that the required symbols are exported
+   to external KLDs.
+3. Compile the provider and fix all target-branch API and linkage issues.
 4. Test geometry reporting, overflow, alignment, rollback, stale handles,
-   duplicate release, references, and extent bounds.
-5. Compile on FreeBSD/ARM64 and test both host-page configurations on
-   disposable hardware.
+   duplicate release, references, and extent bounds under real memory pressure.
+5. Test both host-page configurations on disposable ARM64 hardware.
 6. Add FKI transport for geometry, arena metadata, and trusted extent
    enumeration.
 7. Implement and validate XNU pmap bootstrap independently of FreeBSD pmap.
