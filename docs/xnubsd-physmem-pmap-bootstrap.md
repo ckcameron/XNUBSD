@@ -222,8 +222,8 @@ manually.
 
 ## Still required before page-table activation
 
-The inventory is not yet a page-table allocator. The next implementation
-must resolve all of the following:
+The hierarchy builder is not yet an activatable XNU pmap. The next
+implementation must resolve all of the following:
 
 - A fallback host-access mechanism for reserved pages not covered by the
   ARM64 direct map. The current builder fails closed for such pages.
