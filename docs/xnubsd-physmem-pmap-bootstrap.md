@@ -162,7 +162,9 @@ mapping.
 
 The FreeBSD source audit covered the ARM64 `PHYS_IN_DMAP` /
 `PHYS_TO_DMAP` definitions and `pmap_kenter()` implementation
-in `freebsd/freebsd-src` `main`. `pmap_kenter()`
+in `freebsd/freebsd-src` at commit
+`ba5f4f4a9ee3628812e7f6b673dd2c4c99a7140c` (the 2026-12-06 `main`
+head). `pmap_kenter()`
 is a kernel-map insertion interface with host pmap/TLB side effects; it is
 not needed for table pages already reachable through the direct map. The
 builder is intentionally tied to this ARM64 direct-map contract and fails
