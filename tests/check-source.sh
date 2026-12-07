@@ -121,6 +121,20 @@ need docs/xnubsd-memory-fki-contract.md 'No memory mapping capability is adverti
 need docs/implementation-status.md 'Memory FKI contract'
 
 
+# TLBI operand encoders are pure and do not execute host-sensitive instructions.
+need kmod/xnubsd/xnubsd_arm64_tlbi.c 'xnubsd_arm64_tlbi_vae1is_operand'
+need kmod/xnubsd/xnubsd_arm64_tlbi.c 'xnubsd_arm64_tlbi_aside1is_operand'
+need kmod/xnubsd/xnubsd_arm64_tlbi.c 'XNUBSD_ARM64_TLBI_VA_SHIFT'
+need kmod/xnubsd/xnubsd_arm64_tlbi.c 'geometry->translation_granule_size - 1'
+need kmod/xnubsd/xnubsd_arm64_tlbi.c 'geometry->asid_bits > 16'
+need kmod/xnubsd/xnubsd_arm64_tlbi.c 'tlbi_va_is_canonical'
+need kmod/xnubsd/xnubsd_arm64_tlbi.c 'value = ((uint64_t)asid << XNUBSD_ARM64_TLBI_ASID_SHIFT)'
+need kmod/xnubsd/xnubsd_arm64_tlbi.c 'no inline assembly'
+need include/xnubsd_arm64_tlbi.h 'XNUBSD_ARM64_TLBI_ASID_SHIFT'
+need include/xnubsd_arm64_tlbi.h 'xnubsd_arm64_tlbi_vae1is_operand'
+need include/xnubsd_arm64_tlbi.h 'xnubsd_arm64_tlbi_aside1is_operand'
+need kmod/xnubsd/Makefile 'xnubsd_arm64_tlbi.c'
+
 # Translation maintenance is a design contract, not an activated implementation.
 need docs/arm64-translation-maintenance.md 'Break-before-make'
 need docs/arm64-translation-maintenance.md 'SMP shootdown protocol'
