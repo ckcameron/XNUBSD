@@ -113,8 +113,7 @@ translation regime, CPU admission protocol, and host/XNU transition are
 implemented and proven.
 
 The current pmap helpers are private, and the native rendezvous mechanism is
-not a drop-in guest shootdown API. Therefore this milestone stops at tested-
-by-contract operand construction. No live pmap or CPU state is changed.
+not a drop-in guest shootdown API. Therefore this milestone stops at source-reviewed operand construction. No live pmap or CPU state is changed.
 
 ## Validation still required
 
