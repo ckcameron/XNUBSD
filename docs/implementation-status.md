@@ -18,7 +18,7 @@ See [xnulinux-parity.md](xnulinux-parity.md) for the feature-parity ledger.
 | XNU physical-memory inventory | Source implementation added; explicit import only; no runtime validation |
 | ARM64 pmap geometry planner | Source implementation derives 4 KiB/16 KiB table layout; no register programming |
 | Page-table backing allocator | Source implementation allocates granule-sized PA backing while accounting in host-page units |
-| ARM64 descriptor encoders | Source implementation encodes table/page/block descriptors and initial MAIR policy; no hardware validation |
+| ARM64 descriptor encoders | Source implementation encodes table/page/block descriptors and initial MAIR policy; no hardware validation |\n| ARM64 TLBI operand encoders | Pure VA+ASID and ASID-only operand construction with granule alignment, canonical-VA, and ASID-width validation; no TLBI instructions, barriers, or IPIs |
 | Inactive ARM64 table hierarchy | Source implementation builds root/intermediate tables and installs page and level-1/level-2 block descriptors through validated FreeBSD direct-map access; inactive map/unmap/protect, transactional block splitting, strict block coalescing, range unmap/protection, and range-aware alias checks; not compiled or executed |
 | Independent XNU pmap/TLB | Inactive page/block map/unmap/protect, block split/coalesce, range unmap/protection, and empty-table pruning implemented in source; BBM, SMP shootdown, ASID generation/rollover, cache maintenance, and transition integration are design-only |
 | XNU execution | Not implemented |
