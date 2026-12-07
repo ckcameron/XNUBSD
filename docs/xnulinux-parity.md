@@ -16,7 +16,9 @@ ARM64 source tree.
 This is a living implementation ledger. A feature is not complete because a
 header, stub, sysctl, or design document exists. Completion requires working
 implementation, relevant tests, and evidence recorded in
-[validation-matrix.md](validation-matrix.md).
+[validation-matrix.md](validation-matrix.md). The current FKI reference audit is
+pinned to xnulinux commit `448198fbc65e2be1d129b220dc6ebfb9a0eef62f`; see
+[fki-v5 porting contract](xnulinux-fki-v5.md) for the full 83-function ABI map.
 
 ## Platform contract
 
@@ -37,7 +39,7 @@ implementation, relevant tests, and evidence recorded in
 
 ## Kernel-module boundary
 
-The intended loadable-module layout is two modules, mirroring xnulinux's
+The loadable-module layout is two modules, mirroring xnulinux's
 separation of the XNU runtime from host services:
 
 | Module | Responsibility |
@@ -51,11 +53,10 @@ subsystem in its own KLD. Optional device functionality should normally live
 in XNU kexts or userland services, following the reference architecture,
 rather than creating more FreeBSD kernel modules without a demonstrated need.
 
-The current prototype's separate `xnubsd_caps.ko`, `xnubsd_pauth.ko`,
-and `xnubsd_pauth_domain.ko` responsibilities are candidates to become
-internal components of the FKI provider or XNU runtime. Their public/internal
-interfaces should remain testable without retaining separate module
-lifecycles.
+The prototype now includes an inactive XNU-owned ARM64 table hierarchy with page and L1/L2 block mappings, transactional split, strict coalescing, and range unmap/protection. It remains inactive and unvalidated. The prototype's capability, PAC-status, and PAC-domain code has been moved
+into internal source components of `xnubsd_fki.ko`. Only `xnubsd.ko` and
+`xnubsd_fki.ko` are listed in the KLD build. The source split remains visible
+for testing and review without creating separate module lifecycles.
 
 ## Feature-parity workstreams
 
@@ -68,12 +69,12 @@ Status values: **Not started**, **Design**, **Prototype**, **Implemented**,
 | Runtime image loading | `xnu-ko/macho.c`, `adt.c`, `xnu_main.c` | Validate Mach-O segments, relocations, slide, entry points, boot arguments, ADT/device tree, and kernel collection inputs; reject malformed or unsupported images | Not started |
 | Execution world | `xnu-ko/world.S`, `world.h` | Audited ARM64 assembly transition with complete host/XNU register, translation, exception-mask, TLS, vector, and stack-state handling | Not started |
 | Foreign Kernel Interface | `fki-ko/fki.h`, `fki-ko/fki_*.c` | Versioned, narrow host-call ABI; stable error semantics; capability negotiation; no direct FreeBSD-private calls from XNU code | Prototype |
-| Physical memory | FKI memory region and XNU-owned pmap | Reserve and pin host pages; describe extents; map an independent XNU physical/virtual memory arena; enforce cacheability and lifetime rules | Design |
-| Page geometry | Reference host's 4 KiB pages and XNU page-size adaptations | Support 4 KiB and 16 KiB FreeBSD host base-page builds without conflating host and XNU page sizes; validate all alignment and mapping combinations | Design |
+| Physical memory | FKI memory region and XNU-owned pmap | Reserve and pin host pages; describe extents; map an independent XNU physical/virtual memory arena; enforce cacheability and lifetime rules | Prototype (arena provider plus inactive pmap source; unbuilt, no active mappings) |
+| Page geometry | Reference host's 4 KiB pages and XNU page-size adaptations | Support 4 KiB and 16 KiB FreeBSD host base-page builds without conflating host and XNU page sizes; validate all alignment and mapping combinations | Prototype (4 KiB/16 KiB granule planner and inactive table builder; unvalidated) |
 | CPU topology and SMP | Per-CPU XNU worlds, CPU start, CPU slots and topology | Discover and cap supported CPUs; create per-CPU execution contexts; start/stop secondary XNU CPUs; maintain CPU identity across migration | Not started |
 | Scheduling and preemption | Bound host tasks, yield/preemption calls, stop protocol | Safe host scheduling integration, explicit non-sleeping upcall rules, preemption accounting, quiescence and unload protocol | Not started |
 | Interrupts and exceptions | Host fault forwarding, XNU exception delivery, pending events | FreeBSD-safe exception/vector ownership, fault classification and forwarding, interrupt masking, deferred work, and complete host recovery | Not started |
-| IPI and TLB | XNU IPI forwarding and per-world translation invalidation | Cross-CPU IPI delivery, XNU TLB shootdown semantics, ASID separation, local invalidation at world transitions, race-tested teardown | Not started |
+| IPI and TLB | XNU IPI forwarding and per-world translation invalidation | Cross-CPU IPI delivery, XNU TLB shootdown semantics, ASID separation, local invalidation at world transitions, race-tested teardown | Partial groundwork: pure VA+ASID and ASID-only operand encoders; BBM, TLBI execution, SMP shootdown, ASID allocation, and reclamation remain design-only |
 | Pointer authentication | PAC capability checks, key domains, world-switch key handling, XNU PAC patch | Per-CPU PAC capability/algorithm detection; save host keys, install XNU keys, restore host keys on every exit; exception/preemption-safe transitions | Prototype |
 | Files and storage | FKI file access; XnuDisk; host-backed and image-backed storage | FKI file operations and block-device bridge sufficient for XNU root/system volumes, with bounded I/O, cancellation, synchronization, and error translation | Not started |
 | Network | XnuEthernet and host network bridge | XNU-visible Ethernet interface backed by a FreeBSD network interface, including packet ownership, offload constraints, lifecycle, and tests | Not started |
@@ -92,7 +93,8 @@ Status values: **Not started**, **Design**, **Prototype**, **Implemented**,
 The reference repository is organized around these principal surfaces:
 
 - `xnu-ko/`: XNU image loading and execution runtime.
-- `fki-ko/`: out-of-tree host-service provider and FKI ABI.
+- `fki-ko/`: out-of-tree host-service provider and FKI ABI; current audit is
+  recorded in [xnulinux-fki-v5.md](xnulinux-fki-v5.md).
 - `xnu-patches/`: XNU machine layer and hosted-kernel adaptations.
 - `kexts/`: XNU-visible CPU, disk, display, input, Ethernet, channels,
   keystore, and graphics devices.
@@ -127,17 +129,22 @@ an explicit porting extension, not an assumed inherited feature.
 
 ## Immediate implementation sequence
 
-1. Replace the current five-KLD prototype layout with the two-module
-   `xnubsd.ko` / `xnubsd_fki.ko` boundary.
+1. Complete and validate the two-module `xnubsd.ko` / `xnubsd_fki.ko`
+   consolidation.
 2. Pin the exact FreeBSD 16-CURRENT source revision and record the ARM64
    kernel configurations used for 4 KiB and 16 KiB host pages.
-3. Expand the memory ABI to describe host and XNU page geometry independently.
-4. Port the FKI ABI and memory/CPU services from the reference contracts,
-   implementing them with FreeBSD primitives.
-5. Design and test the ARM64 world switch and PAC key transition before
+3. Implement the memory provider against verified FreeBSD 16-CURRENT VM APIs.
+4. Turn the ARM64 translation-maintenance contract into reviewed local TLBI,
+   cache-maintenance, and FreeBSD-native SMP shootdown primitives; add operand
+   and BBM failure tests before connecting them to the hierarchy.
+5. Implement generation-tagged ASID allocation only after shootdown and CPU
+   lifecycle protocols can prove global invalidation and safe reuse.
+6. Port the FKI ABI and CPU services from the reference contracts, using
+   FreeBSD-native mechanisms.
+7. Design and test the ARM64 world switch and PAC key transition before
    entering XNU.
-6. Port the XNU machine layer as a clearly attributed, reviewable patch series.
-7. Add boot, device, graphics, tooling, and integration workstreams until the
+8. Port the XNU machine layer as a clearly attributed, reviewable patch series.
+9. Add boot, device, graphics, tooling, and integration workstreams until the
    ledger reaches validated parity.
 
 ## Completion criterion

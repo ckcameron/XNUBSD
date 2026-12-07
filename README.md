@@ -6,7 +6,7 @@ XNUBSD is being developed toward functional parity with xnulinux, adapted
 for native FreeBSD/arm64 and the FreeBSD 16-CURRENT kernel environment.
 
 XNUBSD investigates hosting an ARM64 XNU kernel inside native FreeBSD without
-a hypervisor or Linuxulator. The repository now contains an initial KLD source
+a hypervisor or Linuxulator. The repository contains an early two-KLD source
 prototype; it does not yet execute XNU.
 
 ## Scope and platform constraints
@@ -24,31 +24,42 @@ prototype; it does not yet execute XNU.
 
 ## Source tree
 
-- `kmod/xnubsd` — XNU runtime, image loader, and world-switch module.
-- `kmod/xnubsd_fki` — FreeBSD host-service provider module.
+- `kmod/xnubsd` — XNU bootstrap consumer; acquires the FKI provider and queries host memory geometry, but does not enter XNU.
+- `kmod/xnubsd_fki` — FreeBSD host-service provider module, with internal capability, PAC, and preliminary physical-memory arena components.
 - Capabilities, memory, CPU, PAC, and device services are internal components,
   not separate KLDs unless a concrete isolation or lifecycle requirement emerges.
 - `include` — host-neutral FKI and memory ABIs plus kernel-private interfaces.
 - `tests/check-source.sh` — portable source-contract checks.
-- `docs` — architecture, validation, and implementation notes.
+- `docs` — architecture, validation, implementation notes, the complete
+  [xnulinux FKI v5 porting map](docs/xnulinux-fki-v5.md), and the
+  [ARM64 translation-maintenance design](docs/arm64-translation-maintenance.md),
+  and the [FreeBSD ARM64 TLB/SMP source audit](docs/freebsd-arm64-tlb-audit.md).
 
 ## Current implementation boundary
 
 The current prototype contains a bootstrap boundary, a snapshot of basic host
 properties, a small kernel-internal FKI service subset (capability query,
-monotonic time, random bytes, bounded text logging), and opaque storage for
-the five architectural PAC key pairs. These are scaffolding, not parity-level
-implementations.
+monotonic time, random bytes, bounded text logging), opaque storage for the
+five architectural PAC key pairs, a preliminary physical-memory arena
+provider, and an inactive XNU-owned ARM64 translation-table builder. The
+builder supports page and L1/L2 block mappings, split/coalesce, range unmap,
+and range protection, but it is not activated and has not been built or
+executed against FreeBSD. These are scaffolding, not parity-level implementations.
 
-The PAC module intentionally reports **UNKNOWN**. A generic KLD must not
+The PAC component intentionally reports **UNKNOWN**. A generic KLD must not
 assume that reading privileged feature registers is safe or that hardware
 feature presence means FreeBSD has enabled the feature. PAC key storage does
 not install keys into registers and does not isolate XNU's key domain.
 
-Not implemented: physical-memory reservation, independent XNU
-pmap/TLB ownership, CPU entry/exit assembly, PAC key save/install/restore,
-exception and interrupt forwarding, IPI routing, XNU kernel collection
-loading, or device bridges. No XNU code is entered.
+Pure ARM64 VA+ASID and ASID-only TLBI operand encoders exist, but they do not
+issue instructions. Not implemented: active independent XNU pmap/TLB
+ownership, live BBM and SMP shootdown, ASID allocation/rollover, CPU
+entry/exit assembly, PAC key
+save/install/restore, exception and interrupt forwarding,
+IPI routing, XNU kernel collection loading, or device bridges. Physical-memory
+reservation and inactive page-table construction exist only as unbuilt source
+prototypes; no XNU mapping is active and no extent transport or XNU execution
+path exists. No XNU code is entered.
 
 ## Build and checks
 

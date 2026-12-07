@@ -125,30 +125,48 @@ provider is required.
 ## FreeBSD VM integration
 
 Allocator signatures, allocation flags, wiring semantics, and matching release
-operations must be verified against the exact pinned FreeBSD 16-CURRENT source
-revision. Do not edit `vm_page` internals or VM queues. Do not assume that a
-release primitive valid for one allocation path is valid for another.
+operations have been audited against the pinned source snapshot documented in
+[freebsd-16-current-vm-allocation-audit.md](freebsd-16-current-vm-allocation-audit.md).
+At that snapshot, `vm_page_alloc_noobj_contig()` is the leading candidate for
+bounded physical extents: it returns unmanaged pages, supports wired and
+zeroed allocation, and has a matching unmanaged-page unwire path through
+`vm_page_unwire()`. This is a source-level finding, not a KLD build result.
 
-No allocator calls are committed in this milestone: the repository has not
-yet been compiled against the pinned FreeBSD/ARM64 source tree.
+Do not edit `vm_page` internals or VM queues. Do not use an assumed generic
+free routine. The allocator implementation itself iterates the returned run
+as `m_ret` through `&m_ret[npages]`, supporting the same descriptor-array
+iteration used by this provider. The provider implementation is now present,
+but the exact target checkout must be re-audited and symbol export,
+out-of-tree module linkability, runtime rollback, memory-pressure behavior,
+and 4 KiB/16 KiB boot behavior remain open gates.
 
 ## Implementation sequence
 
 1. Pin the exact FreeBSD 16-CURRENT source revision and document the 4 KiB
-   and 16 KiB kernel configurations.
-2. Verify allocator APIs, flags, object requirements, wiring behavior, and
-   release semantics against that revision.
-3. Implement bounded extents, complete rollback, zeroing, ownership records,
-   generation-tagged handles, and serialized lifecycle.
+   and 16 KiB kernel configurations. The source audit is pinned; target-build
+   checkout identity still needs to be recorded.
+2. Re-audit allocator APIs and confirm that the required symbols are exported
+   to external KLDs.
+3. Compile the provider and fix all target-branch API and linkage issues.
 4. Test geometry reporting, overflow, alignment, rollback, stale handles,
-   duplicate release, references, and extent bounds.
-5. Compile on FreeBSD/ARM64 and test both host-page configurations on
-   disposable hardware.
+   duplicate release, references, and extent bounds under real memory pressure.
+5. Test both host-page configurations on disposable ARM64 hardware.
 6. Add FKI transport for geometry, arena metadata, and trusted extent
    enumeration.
 7. Implement and validate XNU pmap bootstrap independently of FreeBSD pmap.
 
 ## Current status
 
-ABI and design specification only. No physical pages are allocated, reserved,
-wired, mapped, or transferred by this change.
+The provider source is now implemented in `kmod/xnubsd_fki/xnubsd_memory.c`
+and linked into the existing FKI KLD. It uses bounded no-object contiguous
+allocations, generation-tagged opaque handles, reference accounting, and
+all-or-nothing publication with rollback. The physical extent allocator uses `VM_ALLOC_NOWAIT` even though the pinned
+API also supports `VM_ALLOC_WAITOK`. This avoids unbounded sleep/retry on
+fragmented physical memory. Metadata allocation and mutex use still require
+sleepable thread context. Release is restricted
+to RESERVED arenas and zeroes each page before unwiring it.
+
+This remains an unbuilt implementation. Exported-symbol availability,
+external-KLD linkability, concurrency under a real kernel, memory pressure,
+and both host-page configurations are unverified. No XNU pmap or foreign
+extent transport exists yet.
