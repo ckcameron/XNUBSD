@@ -25,6 +25,8 @@ struct xnubsd_pauth_domain {
 
 static TAILQ_HEAD(, xnubsd_pauth_domain) domain_list =
     TAILQ_HEAD_INITIALIZER(domain_list);
+/* Protects list/count; the caller holds the provider reference and
+ * owns the domain pointer. There is no concurrent-use refcount here. */
 static struct mtx domain_lock;
 static u_int domain_count;
 static bool domain_initialized;

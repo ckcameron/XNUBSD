@@ -148,17 +148,35 @@ need docs/validation-matrix.md 'ARM64 BBM, shootdown, and ASID design'
 need kmod/Makefile 'SUBDIR+=	xnubsd_fki'
 if grep -Eq 'SUBDIR.*xnubsd_(caps|pauth|pauth_domain)' "$root/kmod/Makefile"; then
 	fail "obsolete standalone component KLD remains in build list"
+else
+  status=$?
+  [ "$status" -eq 1 ] || fail "unable to check module build list"
 fi
 
 # The host-page size must not be frozen at 4 KiB in ABI headers.
-if grep -Eq 'XNUBSD_(FKI|MEMORY)_PAGE_SIZE[[:space:]]+4096' "$root/include"; then
-	fail "fixed 4 KiB page-size ABI constant found"
-fi
+for header in "$root"/include/*.h; do
+  if grep -Eq 'XNUBSD_(FKI|MEMORY)_PAGE_SIZE[[:space:]]+4096' "$header"; then
+    fail "fixed 4 KiB page-size ABI constant found in $header"
+  else
+    status=$?
+    [ "$status" -eq 1 ] || fail "unable to check ABI header $header"
+  fi
+done
 
 # Ensure no non-arm64 architecture target is introduced.
-if grep -R -nE '(^|[^[:alnum:]_])amd64([^[:alnum:]_]|$)' \
-    "$root/kmod" "$root/include"; then
-	fail "non-arm64 target reference found in kernel sources"
+# Check regular files individually; recursive grep differs across hosts.
+# Distinguish no match (1) from a read/tool failure, which must fail closed.
+if ! find "$root/kmod" "$root/include" -type f -exec sh -c '
+  for source do
+    if grep -nE "(^|[^[:alnum:]_])amd64([^[:alnum:]_]|$)" "$source"; then
+      exit 1
+    else
+      status=$?
+      [ "$status" -eq 1 ] || exit "$status"
+    fi
+  done
+' sh {} +; then
+  fail "non-arm64 target reference or source read failure"
 fi
 
 echo "XNUBSD source-contract checks: PASS"

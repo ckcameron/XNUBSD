@@ -167,6 +167,8 @@ xnubsd_memory_get_geometry(struct xnubsd_memory_geometry *geometry)
 	return (0);
 }
 
+/* Construct privately in sleepable context. Only publish in the registry
+ * after every physical run is allocated; no consumer sees partial extents. */
 int
 xnubsd_memory_reserve(const struct xnubsd_memory_request *request,
     xnubsd_memory_handle_t *handle)
@@ -338,6 +340,8 @@ xnubsd_memory_get_extent(xnubsd_memory_handle_t handle, uint64_t index,
 	return (0);
 }
 
+/* Arena references are independent of the outer FKI provider reference.
+ * The registry mutex serializes acquire/drop against region release. */
 int
 xnubsd_memory_acquire(xnubsd_memory_handle_t handle)
 {

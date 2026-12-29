@@ -11,13 +11,18 @@
 | ARM64 pmap geometry planner | Added to bootstrap KLD; not compiled or executed | Validates initial geometry and derives table shape only |
 | Page-table backing allocator | Added to bootstrap KLD; not compiled or exercised | Host-page ownership tags, granule-specific frees, and aligned first-fit allocation; no physical mappings |
 | ARM64 descriptor encoders | Added to bootstrap KLD; not compiled or hardware/emulator-tested | Encodes table, block, and page descriptors with initial W^X/MAIR/shareability policy |
-| ARM64 table hierarchy and inactive pmap transactions | Added to bootstrap KLD; not compiled or executed | Allocates/zeros root and intermediate tables; page and level-1/level-2 block map, unmap, protect, range-aware physical-alias W^X checks, empty-table pruning, transactional block splitting/coalescing, range unmap/protection, and partial-insertion rollback; no activation/cache/TLB work |\n| FreeBSD ARM64 TLB/SMP source audit | Completed against FreeBSD 16-CURRENT commit `ba5f4f4a9ee3628812e7f6b673dd2c4c99a7140c` | Audits VA/ASID operand layout, DSB/TLBI/ISB sequencing, integrated ASID epochs, and generic rendezvous constraints; source audit only |\n| Pure ARM64 TLBI operand encoders | Added to bootstrap KLD; not compiled or executed | Constructs VA[55:12]+ASID[63:48] and ASID-only operands; validates granule alignment, canonical VA, and configured ASID width; emits no privileged instructions |\n| ARM64 BBM, shootdown, and ASID design | Design document added; no implementation or architecture review | Defines live-descriptor BBM, invalidation scopes, SMP acknowledgements, deferred table reclamation, ASID generations/rollover, cache maintenance, and activation gates; does not authorize live operations |
+| ARM64 table hierarchy and inactive pmap transactions | Added to bootstrap KLD; not compiled or executed | Allocates/zeros root and intermediate tables; page and level-1/level-2 block map, unmap, protect, range-aware physical-alias W^X checks, empty-table pruning, transactional block splitting/coalescing, range unmap/protection, and partial-insertion rollback; no activation/cache/TLB work |
+| FreeBSD ARM64 TLB/SMP source audit | Completed against FreeBSD 16-CURRENT commit `ba5f4f4a9ee3628812e7f6b673dd2c4c99a7140c` | Audits VA/ASID operand layout, DSB/TLBI/ISB sequencing, integrated ASID epochs, and generic rendezvous constraints; source audit only |
+| Pure ARM64 TLBI operand encoders | Added to bootstrap KLD; not compiled or executed | Constructs VA[55:12]+ASID[63:48] and ASID-only operands; validates granule alignment, canonical VA, and configured ASID width; emits no privileged instructions |
+| ARM64 BBM, shootdown, and ASID design | Design document added; no implementation or architecture review | Defines live-descriptor BBM, invalidation scopes, SMP acknowledgements, deferred table reclamation, ASID generations/rollover, cache maintenance, and activation gates; does not authorize live operations |
 | FreeBSD 16-CURRENT/arm64 KLD build (4 KiB) | Not run | No compile claim |
 | FreeBSD 16-CURRENT/arm64 KLD build (16 KiB) | Not run | No compile claim |
 | Module load/unload on FreeBSD/arm64 | Not run | No runtime claim |
 | PAC availability on hardware | Unknown / not probed | No PAC usability claim |
 | PAC key-domain switching | Not implemented | No key isolation claim |
 | XNU entry/exit | Not implemented | No hosted-XNU execution claim |
+
+See the [maintainer audit findings](maintainer-guide.md#known-audit-findings) for required regression cases, including coalesced-block metadata retention.
 
 ## First target build record
 

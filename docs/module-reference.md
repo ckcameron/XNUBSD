@@ -16,6 +16,14 @@ load/unload diagnostics. Its compile-time guard rejects non-AArch64 builds.
 No foreign code is entered and no exception level or translation regime is
 changed.
 
+| Source component | Responsibility | Limit |
+|---|---|---|
+| [xnubsd.c](../kmod/xnubsd/xnubsd.c) | Module event handler and geometry query | Acquires provider; no arena reservation at module load |
+| [xnubsd_physmem.c](../kmod/xnubsd/xnubsd_physmem.c) | Explicit arena import, allocation granules and geometry checks | Caller serialization and separate arena/provider lifetime |
+| [xnubsd_arm64_pmap.c](../kmod/xnubsd/xnubsd_arm64_pmap.c) | Table and leaf descriptor encoders | No register writes |
+| [xnubsd_arm64_pt.c](../kmod/xnubsd/xnubsd_arm64_pt.c) | Inactive hierarchy and mapping operations | Not executed; known metadata gap in coalescing |
+| [xnubsd_arm64_tlbi.c](../kmod/xnubsd/xnubsd_arm64_tlbi.c) | Pure operand encoders | No instructions, barriers or IPIs |
+
 ## FKI provider module
 
 The provider owns the lifecycle of its internal components:
