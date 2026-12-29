@@ -46,6 +46,9 @@ struct xnubsd_arm64_pt_mapping {
 	uint64_t length_bytes;
 };
 
+/* Caller serialization covers the page list, mapping records and inactive
+ * descriptors together. Mapping metadata must match every installed leaf
+ * for alias checks; there is no hardware-walker synchronization here. */
 struct xnubsd_arm64_pt {
 	struct xnubsd_physmem *inventory;
 	struct xnubsd_arm64_pmap_geometry geometry;
@@ -853,7 +856,10 @@ pt_coalesce_block(struct xnubsd_arm64_pt *pt, uint64_t va)
 	if (error != 0)
 		goto out;
 
-	/* Commit: replace the parent table descriptor with the coalesced block. */
+	/* Commit: replace the parent table descriptor with the coalesced block.
+	 * TODO: retain a replacement parent mapping record; deleting all child
+	 * records without it breaks metadata lookup and alias accounting.
+	 * Keep this path experimental until the invariant is repaired. */
 	*parent_slots[slot_index] = descriptor;
 	for (i = 0; i < count; i++) {
 		struct xnubsd_arm64_pt_mapping **link;

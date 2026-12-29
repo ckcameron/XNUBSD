@@ -236,6 +236,8 @@ physmem_granule_valid(const struct xnubsd_physmem *inventory,
 	return (true);
 }
 
+/* Caller serializes this inventory. A table occupies whole host pages,
+ * so a 4 KiB granule in a 16 KiB host page never shares that backing. */
 int
 xnubsd_physmem_pt_page_alloc(struct xnubsd_physmem *inventory,
     uint32_t granule, uint64_t *physical_address)

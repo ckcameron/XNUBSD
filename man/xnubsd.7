@@ -1,0 +1,59 @@
+.Dd December 29, 2026
+.Dt XNUBSD 7
+.Os
+.Sh NAME
+.Nm xnubsd
+.Nd experimental ARM64 hosted-XNU research prototype for FreeBSD
+.Sh DESCRIPTION
+.Nm
+is a two-module source prototype targeting FreeBSD 16-CURRENT/arm64.
+It does not execute XNU and has not been compiled or loaded on that
+target.
+.Pp
+The
+.Pa xnubsd_fki.ko
+provider manages kernel-internal host capability, memory, logging,
+time, randomness and inert pointer authentication key storage.
+The
+.Pa xnubsd.ko
+bootstrap consumer acquires a provider reference and queries host
+memory geometry.
+Its physical inventory and inactive page-table builder are explicit
+future bootstrap components, not part of an active translation regime.
+.Sh BUILD
+Build only against the exact matching FreeBSD kernel source or build tree:
+.Bd -literal -offset indent
+make
+.Ed
+.Pp
+On a POSIX development host the following checks source contracts only:
+.Bd -literal -offset indent
+sh tests/check-source.sh
+.Ed
+.Sh LIMITATIONS
+Both 4 KiB and 16 KiB host pages are compatibility targets, not
+validated configurations.
+PAC usability is unknown; no key registers are installed.
+No guest-callable foreign kernel interface, XNU image loading, active
+translation switch, ASID lifecycle, SMP shootdown, or exception
+forwarding is implemented.
+Read the repository implementation status and validation matrix before
+attempting a target build.
+.Sh SAFETY
+Experimental kernel software can panic or corrupt the host.
+Use only disposable or recoverable test systems with console access
+and backups.
+Do not install an inactive table into translation registers.
+.Sh SEE ALSO
+.Xr kldload 8 ,
+.Xr kldunload 8
+.Pp
+Repository README,
+.Pa docs/maintainer-guide.md ,
+and
+.Pa docs/third-party-notices.md .
+.Sh HISTORY
+XNUBSD is independent research inspired by AFK-surf/xnulinux.
+The source and architectural heritage of Apple's XNU, Carnegie Mellon
+University's Mach, and FreeBSD are acknowledged in the repository notices.
+Third-party terms remain applicable to imported code.

@@ -27,6 +27,9 @@
 #define XNUBSD_FKI_MAX_RANDOM (1024 * 1024)
 #define XNUBSD_FKI_MAX_LOG    1024
 
+/* Availability and cooperating consumer count share one lock. The caller
+ * still needs a KLD dependency: this count cannot protect arbitrary entry
+ * into module text after unload. */
 static struct mtx fki_lock;
 static u_int fki_consumers;
 static bool fki_loaded;
@@ -41,6 +44,8 @@ static const struct xnubsd_fki_memory_ops fki_memory_dispatch = {
 	.region_free = xnubsd_memory_release
 };
 
+/* Borrowed dispatch pointer; retain the provider reference until the
+ * last use of this table and all provider-owned arena/domain resources. */
 const struct xnubsd_fki_memory_ops *
 xnubsd_fki_memory_ops(void)
 {
